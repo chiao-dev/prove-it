@@ -41,7 +41,9 @@ jobs:
             /tmp/cw/scripts/gates/spec-diff "$spec"        || status=1
             /tmp/cw/scripts/gates/traceability "$spec"     || status=1
             /tmp/cw/scripts/gates/test-review "$spec" --mechanical-only || status=1
-          done | tee gates.log
+          # 迴圈不能接 `| tee`:那會讓它跑在子 shell,裡面設的 status=1 帶不出來,關卡 FAIL 也回綠
+          done > gates.log 2>&1
+          cat gates.log
           exit $status
       # 選配:專案自己的 toolchain 才跑得動的關卡
       # - run: <test command>
