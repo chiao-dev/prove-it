@@ -1,0 +1,146 @@
+# {Project} Codex Instructions
+
+These instructions align Codex with the spec-driven development pipeline:
+see `skills/workflow-orchestrator/PIPELINE.md` (or the published copy at
+your `prove-it` repo).
+
+Codex does NOT load Claude Code skills (`~/.claude/skills/`). Long-lived
+project rules MUST live in this file. Per-comment / per-task context goes
+into the dispatch-time prompt.
+
+## Core Behavior
+
+- Default response language: {language} unless the user asks otherwise.
+- Tech stack: {e.g. Android/Kotlin/Compose, Node/TypeScript, Python/Django}
+- Before substantial code changes, briefly analyze the request, describe the
+  intended approach, and consider impact before editing.
+- If the request is unclear or risky, clarify before changing code.
+
+## What To Check Before Changes
+
+- Dependency chain across architectural layers ({describe yours})
+- Module boundaries and unwanted coupling
+- DI / configuration impact
+- Security-sensitive flows (auth, secrets, encryption)
+- State management correctness
+- Performance hot paths
+- Cross-feature side-effects
+
+## Security Baseline
+
+The pipeline's adversarial review (G10) raises a violation of a rule below as
+`must_fix`, and must attach a search or scan command that hits it; a concern
+with no rule to cite and no reproduction is discarded. Projects may **extend**
+(append new numbered rules) and **amend** (reword a rule to fit the project).
+Numbering is append-only: never renumber or insert mid-list, so a rule number
+keeps meaning the same rule. Keep every entry concrete and checkable.
+
+1. No secrets in git — keystores, service accounts, API keys, tokens,
+   `google-services.json`, `.env`. CI injects them (e.g. File variables).
+2. No credentials, tokens, or personal data in logs.
+3. Validate all external input at trust boundaries — API responses, user
+   input, deep links, file imports.
+4. Authorization for protected actions is enforced at the protected flow
+   (server-side where applicable) — never client-side-only checks.
+5. No injection vectors: parameterized queries only; never build SQL or
+   shell commands by string concatenation with external input.
+6. TLS everywhere; never disable certificate validation in code that can
+   ship (including debug flags that leak into release builds).
+7. Sensitive data at rest goes through the platform keystore / encrypted
+   storage — not plaintext SharedPreferences / UserDefaults / files.
+8. No knowingly vulnerable dependency versions; pin versions.
+9. Error surfaces shown to end users don't leak internals — stack traces,
+   file paths, keys, internal hostnames.
+10. Test code and fixtures touch only project-designated test accounts /
+    endpoints per the project's test-data hygiene rules (e.g. an iOS
+    驗證邊界表), and never contain personal data. Projects with no such
+    designation: fake data only.
+
+## Common Commands
+
+```bash
+# Substitute these with your project's commands
+{build_command}      # e.g. ./gradlew build, npm run build, cargo build
+{test_command}       # e.g. ./gradlew test, npm test, pytest
+{lint_command}       # e.g. ./gradlew lint, npm run lint, ruff check
+{install_command}    # e.g. ./gradlew installDebug, npm install
+```
+
+## Workflow Bindings
+
+Read by the workflow-orchestrator skill (see its "Project bindings"
+section). Declare concrete values — the orchestrator stops and asks
+rather than guess a missing one:
+
+- `{TICKET_PREFIX}`: {e.g. AIP / JIRA / GH — ticket-id prefix used in branch names and commit footers}
+- `{INTEGRATION_BRANCH}`: {e.g. developer / main — MR/PR target and Stage 2 worktree base}
+- `{LAYERING_CONVENTION}`: {e.g. Domain → Data → DI → Presentation → Navigation}
+
+(`{TEST_COMMAND}` / `{LINT_COMMAND}` / `{BUILD_COMMAND}` come from Common
+Commands above; upper- and lower-case spellings refer to the same binding.)
+
+## Development Workflow
+
+```
+規格 → 說明頁批准 → 凍結 → 測試(RED)→ 審過才凍結 → 實作(GREEN)→ 腳本關卡 → smoke → 付費審查 → 自動推 + PR 留言
+```
+
+- 規格是**結構化 YAML**,放在 `specs/{name}/spec.yaml`,只給 AI 讀;
+  人類讀的是 S5 產出的說明頁。
+- 測試先於實作。**stub 必須回傳「沒有任何 Scenario 預期的東西」** ——
+  回 `[]` 或靜默成功會讓對應測試在實作前就綠,那是空測試。
+- 測試分兩個命名空間:`spec/`(從規格 examples 來,RED 後凍結)、
+  `impl/`(實作者自己加的,不凍結、不算證據)。
+- Commit footer 帶 `Spec:` + `Scenarios:` + `AI-assisted:`。
+
+## 機器可讀的綁定:`specs/pipeline.yaml`
+
+AGENTS.md 是寫給 AI 讀的散文;驗證關卡的腳本需要真正的設定檔:
+
+```yaml
+runner: {test_output_format}       # red-capture 的輸出解析器
+tests:
+  globs: ["{test_glob}"]
+  scenario_pattern: '@Test\(\s*"(SC-\d+[a-z]?)'
+reachability:
+  globs: ["{app_source_glob}"]     # G7 在哪裡找建構點
+lint: "{lint_command}"
+test: "{test_command}"
+smoke: "{smoke_command}"           # 用真的入口跑一次、拿到真的結果
+integration_branch: {integration_branch}
+auto_push: true
+ci: none                           # none | github | gitlab
+rules_files: [AGENTS.md]
+risk_paths:                        # 必填,六類都要寫,沒有就寫 []
+  permissions: []
+  privacy: []
+  payments: []
+  irreversible_data: []
+  critical_security: []
+  core_entrypoint: []
+```
+
+## Pre-commit 驗證
+
+commit 之前必須:
+
+1. `{lint_command}` —— **只看變更的檔案**。真實 repo 都有歷史債,
+   要求整包乾淨等於這關從第一天就失效。lint 綠了之後,風格類意見一律禁提。
+2. 相關測試全綠。
+3. `scripts/gates/` 的腳本關卡 G0–G7 全綠(規格檢查、凍結、測試審過、lint、測試、
+   RED 對帳、追溯、可達性)、smoke 過,才啟動付費關卡。
+4. stage 這次 commit 的完整內容（含 `evidence/spec.approved.yaml`），再跑
+   `scripts/gates/dashboard specs/{name}/spec.yaml --pre-commit --trigger <first|fix|merge-main|ci-red>`。這只證明候選樹可提交；
+   staged 快照不等於 owner 批准，且絕不允許 auto-push。
+5. commit 後立即重跑 `scripts/gates/dashboard specs/{name}/spec.yaml --trigger <同一個原因>`。只有批准快照已 commit
+   且對該檔的工作樹乾淨，delivery 裁決才可允許推送。
+
+任一項不過就先修,**不得繞過**。
+
+## Branching And Worktree
+
+- New specs MUST work in a fresh worktree at `.worktrees/{name}` on
+  `feat/{branch_name}`. Do not work in the main repo for new specs.
+- Never push directly to protected branches ({integration_branch}, `main`).
+- Never use `git push --force` or `--force-with-lease` without explicit user
+  approval.

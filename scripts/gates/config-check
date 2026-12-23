@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""config-check — specs/pipeline.yaml 填齊了沒。
+
+/prove-it:init 問卷跑完、或接手一個別人設定過的專案時跑一次。
+沒填的鍵會讓對應的關卡直接失敗(不是跳過),所以早點知道比較便宜。
+
+用法: config-check [repo-root]
+退出碼: 0 齊全 / 1 有缺
+"""
+
+from __future__ import annotations
+
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).parent))
+import _config  # noqa: E402
+from _common import repo_root, risk_paths_problem  # noqa: E402
+
+
+def main(argv: list[str]) -> int:
+    root = pathlib.Path(argv[0]).resolve() if argv else repo_root()
+    path = root / "specs" / "pipeline.yaml"
+    if not path.exists():
+        print(f"✘ 找不到 {path} —— 跑 /prove-it:init 先回答問卷")
+        return 1
+    config = _config.load(root)
+    gaps = _config.missing(config)
+    if config.get("ci") not in ("none", "github", "gitlab"):
+        gaps.append("ci(只能是 none / github / gitlab)")
+    if problem := risk_paths_problem(config):
+        gaps.append(f"risk_paths({problem};沒設就每張卡都走 full)")
+    import yaml
+    raw_models = (yaml.safe_load(path.read_text()) or {}).get("models")
+    if problem := _config.models_problem(raw_models):
+        gaps.append(f"models({problem})")
+    cap = config.get("mutation_max")
+    if isinstance(cap, bool) or not isinstance(cap, int) or cap < 0:
+        gaps.append("mutation_max(要是非負整數)")
+    for key in ("runner", "lint", "test", "test_only", "mutation_max", "smoke", "integration_branch", "ci", "auto_push"):
+        print(f"  {key:<20} {config.get(key)!r}")
+    if isinstance(config.get("risk_paths"), dict):
+        counts = " · ".join(f"{k} {len(v) if isinstance(v, list) else '?'}" for k, v in config["risk_paths"].items())
+        print(f"  {'risk_paths':<20} {counts}")
+    for station in _config.STATION_AGENTS:
+        cells = " · ".join(f"{ln} {'+'.join(c) if isinstance(c, list) else c if isinstance(c, str) else c.get('model')}"
+                           for ln in ("lite", "full") if (c := _config.model_cell(config, station, ln)) is not None)
+        print(f"  {'models.' + station:<20} {cells}")
+    if isinstance(raw_models, dict) and set(raw_models) & _config.OLD_MODEL_KEYS:
+        # 舊格式。只提示不失敗:既有專案的 pipeline.yaml 不該因為這次改版就紅。
+        print("  ℹ models 的 draft / review / build 是舊格式,沒有人讀,可以刪掉;新格式是「站: {lite: …, full: …}」")
+    if gaps:
+        print(f"\nconfig-check: FAIL  缺 {', '.join(gaps)}")
+        return 1
+    print("\nconfig-check: PASS")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
