@@ -631,7 +631,7 @@ scripts/gates/dispatch specs/{name}/spec.yaml S8 --result fail  # 寫程式的�
 ## 量測(人看的,跑卡用不到)
 
 `runs --yield`(哪道關擋過東西、豁免點名、升級率)、`runs --cost`(每卡 token、派遣次數、等人多久)、
-`scripts/bench/recall`(召回考題)、`/prove-it:escape`(漏網)的用法與判讀在 README「量測與調整」。
+`scripts/bench/recall`(召回考題)、`/prove-it:escape`(漏網)的用法與判讀在 `docs/measurement.md`。
 跑卡時要做的只有:dashboard 傳 `--trigger`、派完記 `findings dispatched`、狀態變動跑 `runs --set`
 (等人加 `--blocked-on human`)、修已 merge 的行為先登記漏網(S1)。
 召回考題一次 G10 審查就吃數百萬 token,整輪要先跟人確認,不要順手跑。
