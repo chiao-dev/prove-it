@@ -1,6 +1,6 @@
 {
   "name": "prove-it",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Spec-driven pipeline: 規格 → 測試 RED → 實作 → 腳本關卡 → smoke → 付費審查 → PR。人只批准說明頁、按 merge。",
   "author": {
     "name": "chiao-dev"
