@@ -5,7 +5,7 @@
 ```
 prove-it/
 ├── .claude-plugin/                 plugin.json(版本、指令)、marketplace.json
-├── commands/                       slash commands,檔名就是指令名
+├── commands/                       slash commands,要在 plugin.json 的 commands 登記才會載入
 ├── skills/workflow-orchestrator/
 │   ├── SKILL.md                    流程規範,唯一的依據
 │   ├── PIPELINE.md                 簡介
@@ -26,13 +26,14 @@ prove-it/
 
 ```bash
 scripts/gates/tests/run                      # 完整測試,約 4 分鐘
-scripts/gates/tests/mutate --only <腳本>     # 變異測試:故意改壞腳本,確認測試會發現
+scripts/gates/tests/mutate --only runs       # 變異測試:故意改壞腳本,確認測試會發現
 ```
 
 `mutate` 的驗收標準是**沒有存活的變異**,不是測試條數。使用時注意:
 
-- 它會暫時改寫 `scripts/gates/` 下的檔案,執行期間不要編輯或 commit
-- 每個變異都會跑一次完整測試,全部跑完要很久,平常用 `--only`
+- 它會暫時改寫 `scripts/gates/` 下的檔案和 `scripts/bench/recall`,執行期間不要編輯或 commit
+- 每個變異都會跑一次完整測試,全部跑完要很久。平常用 `--only`,交付前再全部跑一次
+- `--only` 後面寫清單裡的短名,例如 `runs`、`_common.py`、`../bench/recall`。寫成 `scripts/gates/runs` 會選到 0 個變異,卻照樣回報成功;結果顯示 `0/0 被殺` 就是名稱寫錯
 - 沒有 `--help`;不認得的參數會被忽略,直接開始執行
 
 新增或修改關卡時:

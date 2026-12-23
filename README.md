@@ -12,57 +12,83 @@ When an AI writes both the code and the tests, they share the same understanding
 
 | Stage | What happens | Who |
 |---|---|---|
-| Spec | Drafts the spec and looks for gaps. Two agents that cannot see the code interpret it independently to expose ambiguity | AI |
+| Spec | Drafts the spec and looks for gaps and ambiguity | AI |
 | **Approve** | You read a plain-language summary and settle any ambiguous points | **You** |
-| Test | Writes tests from the spec, confirms they fail before implementation, then reviews and locks them | AI |
+| Test | Writes tests from the spec before implementation, then reviews and locks them | AI |
 | Implement | Changes product code only. The spec and locked tests are off limits | AI |
 | Verify | Runs scripted gates, then a smoke test, then AI review | Scripts and AI |
 | Deliver | Pushes the feature branch and opens a PR with an evidence report | AI |
 | **Merge** | You check the evidence and merge | **You** |
 
-If a decision comes up along the way, the PR lists it for you.
+Questions the spec does not cover are listed on the PR in two groups:
+
+- **Needs your decision** (需要你決定): touches a high-risk area. Work waits for your answer
+- **Merging means you agree** (合併即代表同意): everything else is accepted by default and does not block the pipeline. Read these before you merge
+
+### Checks scale with risk
+
+Low-risk work such as ordinary screens, lists, and settings takes a lighter path. The full set of checks runs when a change involves permissions, personal data, payments, irreversible data operations, security, or core entry points. When the risk is unclear, it is treated as high.
 
 ### Guarding against false passes
 
-| Risk | Safeguard |
-|---|---|
-| Tests that verify nothing | Tests must fail before implementation. Later, the code is deliberately broken to confirm the tests notice |
-| Tests loosened until they pass | The spec and tests are locked and checked by hash. Changing them means going back through the process |
-| Code and tests misread the spec the same way | Agents that cannot see the code interpret the spec independently |
-| False alarms from AI review | Every finding needs an executable reproduction, or it is discarded |
+| Risk | Safeguard | Applies to |
+|---|---|---|
+| Tests that verify nothing | Each test's failure before implementation is recorded and checked | High risk |
+| | When review suspects a gap in the tests, the code is deliberately broken to confirm the tests notice | All |
+| Tests loosened until they pass | The spec and tests are locked and checked by hash. Changing them means going back through the process | All |
+| Code and tests misread the spec the same way | Agents that cannot see the code interpret the spec independently | High risk |
+| False alarms from AI review | Every finding needs an executable reproduction, or it is discarded | All |
+
+Checks that did not run are marked as such in the evidence report. They are never shown as passed.
 
 AI review uses the most tokens, so it starts only after every scripted gate passes.
 
 ## Installation
 
-Requires [Claude Code](https://claude.com/claude-code), Python 3 with PyYAML, and `gh` or `glab`.
+Requirements:
+
+- [Claude Code](https://claude.com/claude-code)
+- git, Node.js, and Python 3 with PyYAML
+- `gh` or `glab`
+- The `eli5` skill, used to produce the plain-language spec summary
 
 ```bash
 git clone https://github.com/chiao-dev/prove-it.git
 ./prove-it/scripts/setup.sh
 ```
 
-`setup.sh` checks the dependencies and installs the plugin. Restart Claude Code when it finishes.
+`setup.sh` installs the plugin and offers to install anything that is missing. Restart Claude Code when it finishes.
 
 ## Getting started
 
-Open Claude Code in your project and configure it once:
+Steps 1 and 2 are needed once per project.
+
+**1. Prepare the project files**
+
+```bash
+cp -n ./prove-it/templates/project-AGENTS.md.template <project-path>/AGENTS.md
+./prove-it/scripts/init-project.sh ios <project-path>    # or android
+```
+
+`AGENTS.md` describes your project's architecture and rules, so fill it in to match. `init-project.sh` creates two skills, `test-writer` and `rd-implementer`, that tell the AI how to write tests and code for your stack. Other stacks have no template yet, so you need to create these two skills yourself in `.claude/skills/`.
+
+**2. Configure the commands**
+
+Open Claude Code in your project and run:
 
 ```
 /prove-it:init
 ```
 
-This asks for your test, lint, and smoke test commands and saves them to `specs/pipeline.yaml`. Then describe what you want:
+This asks for your test, lint, and smoke test commands and saves them to `specs/pipeline.yaml`.
+
+**3. Describe what you want**
 
 ```
 /prove-it:run Add a dark mode toggle to the settings page
 ```
 
-Templates are available for iOS and Android projects. Apply one before running `init`:
-
-```bash
-./prove-it/scripts/init-project.sh ios <project-path>
-```
+> **Supported test frameworks:** the high-risk path has to parse test output, and currently supports only Swift Testing and Vitest. With any other framework, including the Android template, high-risk work stops at the test stage.
 
 ## Commands
 
