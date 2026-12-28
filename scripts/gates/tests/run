@@ -3121,6 +3121,13 @@ def test_dispatch(tmp: pathlib.Path) -> None:
 
     code, out = disp("G10")
     check("G10 → opus(審查類的站,照表)", 'model="opus"' in out, out)
+    code, out = disp("G10", "--degraded")
+    check("審查用 opus 撞到額度 → --degraded 拒絕,不悄悄退到 sonnet,紀錄不變",
+          code == 1 and "停下來問人" in out and "Agent(" not in out
+          and state()["G10"][-1]["model"] == "opus" and "degraded" not in state()["G10"][-1], out)
+    disp("S8")
+    code, out = disp("S8", "--degraded")
+    check("寫程式的站照舊可以退到 opus 以下", code == 0 and state()["S8"][-1].get("degraded") is True, out)
     (root / "specs" / "pipeline.yaml").write_text(rp + "models:\n  G10: {full: fable}\n")
     code, out = disp("G10")
     check("專案把 G10 寫成 fable → 照它", 'model="fable"' in out, out)

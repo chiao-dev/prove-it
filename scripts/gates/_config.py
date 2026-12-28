@@ -115,6 +115,7 @@ STATION_AGENTS = {"S3": "spec-grill", "S4": "spec-reader", "S7": "red-writer", "
                   "G10": "code-adversary", "G10-fix": "fix-reviewer"}
 MODEL_LADDER = ["haiku", "sonnet", "opus", "fable"]
 ESCALATION_CAP = "opus"   # 連續失敗的升級最高到這裡(chiao 決定):Fable 可能另外計費,只有專案自己在 models 寫了才用
+REVIEW_STATIONS = {"S3", "S7½", "G9", "G10", "G10-fix"}   # 審查類:--degraded 最低退到 opus,再低就停下來問人
 EFFORTS = {"low", "medium", "high", "xhigh", "max"}
 OLD_MODEL_KEYS = {"draft", "review", "build"}   # 2.1 之前的格式,從沒有腳本讀過
 

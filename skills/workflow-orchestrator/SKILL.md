@@ -263,8 +263,9 @@ G9 要不要派看這筆:任一輪有分歧就派;沒記等於有分歧。覆蓋
 
 **能動**:產品程式碼、`impl/` 命名空間的測試,修 finding 時加上 `regression/`。**不能動**:`spec/` 命名空間的測試、`spec.yaml`(G1/G2 用 hash 擋)。
 它回報的「例子外的觀察」**不要叫它做** —— 留到 S9c 變成 `ask_user`。
-它回報「規格說 X,實測是 Y」(SDK 行為、既有慣例與規格牴觸)→ 走改動流程:`spec-diff` 判定,行為改變就退回 S5。
-**不准它或你自己改規格、放寬測試讓它變綠。**
+它回報「規格說 X,實測是 Y」(SDK 行為、既有慣例與規格牴觸)→ 走改動流程:由你把修正寫進 `spec.yaml`,
+馬上跑 `spec-diff`,行為改變就退回 S5 重新批准,事實修正記錄後重新凍結。**`green-writer` 不准改規格;誰都不准放寬測試讓它變綠,
+你改了規格也不准跳過 `spec-diff`。**
 
 ### S9 關卡:腳本 → smoke → 付費
 
@@ -614,6 +615,7 @@ scripts/gates/dispatch specs/{name}/spec.yaml S8 --result fail  # 寫程式的�
 - 預設表不用 Fable(有的方案要另外計費);專案要用就在 `models` 寫 `fable`。
   **那種專案撞到 Fable 額度上限**(派遣回來是 `You've reached your Fable limit`):`dispatch … <站> --degraded`,照它印的重派一次;
   G10 另外記 `findings dispatched --gate G10 --model opus --degraded`。證據表會出「降級審查」標籤,不擋推。
+  審查類的站最低到 opus:用 opus 時撞到額度,`--degraded` 會拒絕 → 停下來問 chiao,不要改派 sonnet。
   **不准為了省額度先用便宜的派** —— 用哪個模型只看 `dispatch` 印的
 - 主 session(orchestrator)的模型是人開 session 時選的,這張表管不到
 

@@ -14,7 +14,8 @@ tags: [workflow, verify, gates]
 1. `scripts/gates/` 的 G0–G7 依序跑;沒過退回 S8
 2. `scripts/gates/smoke specs/{name}/spec.yaml`;**沒過就停,不派審查**。判定只讀 `smoke.json`,不 `Read` 截圖
 3. 派 `spec-oracle` 與 `code-adversary`(先 `scripts/gates/dispatch specs/{name}/spec.yaml G9|G10`,照它印的派;**lite 車道只派 `code-adversary`**;full 的 G9 只在金流 / 權限 / 不可逆資料或 S4 有分歧時派,`dispatch` 拒絕就不派,證據表標「G9 未派(條件不符)」),派完立刻 `scripts/gates/findings dispatched --gate G9|G10 --model <dispatch 印的>`;
-   專案把 G10 設成 fable、額度用完 → `dispatch … --degraded`,照印的(opus)重派一次,`findings dispatched` 加 `--degraded`
+   專案把 G10 設成 fable、額度用完 → `dispatch … --degraded`,照印的(opus)重派一次,`findings dispatched` 加 `--degraded`;
+   本來就是 opus 的,額度用完就停下來問 chiao(`dispatch` 不會把審查退到 opus 以下)
    每條 finding 用 `findings add` 收,實跑重現 → `set confirmed` / `set void`(停在 proposed 算沒處理完)。
    收完跑 `scripts/gates/mutation specs/{name}/spec.yaml run`:`code-adversary` 登記的改壞清單逐條套用 → 只跑本卡的測試 → 還原;
    存活的那條腳本自己收成 `must_fix`(id `M-n`)。清單沒跑完 G9/10 不算過
