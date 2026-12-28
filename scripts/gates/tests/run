@@ -3074,6 +3074,8 @@ def test_dispatch(tmp: pathlib.Path) -> None:
         sys.path.insert(0, str(GATES))
     import _config
     check("預設的模型表本身通過檢查", _config.models_problem(_config.DEFAULTS["models"]) is None)
+    check("預設的模型表不用 fable(有的方案要另外計費),要用的專案自己寫",
+          "fable" not in json.dumps(_config.DEFAULTS["models"]), str(_config.DEFAULTS["models"]))
     msg = _config.models_problem({"S99": {"full": "opus"}, "S8": {"lite": "gpt-9", "mid": "opus"},
                                   "S3": {"full": {"model": "opus", "effort": "huge"}},
                                   "S4": {"full": ["opus"]}, "draft": "fable"}) or ""
@@ -3118,14 +3120,28 @@ def test_dispatch(tmp: pathlib.Path) -> None:
     check("沒記結果的不算沒過:派 3 次都沒記 → 不升級", 'model="sonnet"' in out and "升級" not in out, out)
 
     code, out = disp("G10")
-    check("G10 → fable(審查類的站,照表)", 'model="fable"' in out, out)
+    check("G10 → opus(審查類的站,照表)", 'model="opus"' in out, out)
+    code, out = disp("G10", "--degraded")
+    check("審查用 opus 撞到額度 → --degraded 拒絕,不悄悄退到 sonnet,紀錄不變",
+          code == 1 and "停下來問人" in out and "豁免 G9/10" in out and "Agent(" not in out
+          and state()["G10"][-1]["model"] == "opus" and "degraded" not in state()["G10"][-1], out)
+    disp("S3")
+    code, out = disp("S3", "--degraded")
+    check("S3 撞到額度 → 一樣拒絕,但不提豁免(loop waive 只收 G9/10)",
+          code == 1 and "等額度恢復" in out and "豁免" not in out, out)
+    disp("S8")
+    code, out = disp("S8", "--degraded")
+    check("寫程式的站照舊可以退到 opus 以下", code == 0 and state()["S8"][-1].get("degraded") is True, out)
+    (root / "specs" / "pipeline.yaml").write_text(rp + "models:\n  G10: {full: fable}\n")
+    code, out = disp("G10")
+    check("專案把 G10 寫成 fable → 照它", 'model="fable"' in out, out)
     code, out = disp("G10", "--degraded")
     g10 = state()["G10"][-1]
     check("撞到額度 → --degraded 改記退一級的 opus、標 degraded,印出重派用的那行",
           code == 0 and 'description="G10 code-adversary demo", model="opus"' in out
           and g10["model"] == "opus" and g10.get("degraded") is True, f"{out} {g10}")
     code, out = disp("G10")
-    check("降級只算那一次:下一次 G10 照表 fable", 'model="fable"' in out, out)
+    check("降級只算那一次:下一次 G10 照專案寫的 fable", 'model="fable"' in out, out)
     code, out = disp("S4")
     check("S4 → 兩個讀者兩行,各自的模型(opus + sonnet),記成一筆",
           code == 0 and out.count('Agent(subagent_type="prove-it:spec-reader", description="S4 spec-reader demo"') == 2
@@ -3155,7 +3171,7 @@ def test_dispatch(tmp: pathlib.Path) -> None:
     code, out = run_gate("dispatch", spec, "S4", cwd=lroot)
     check("lite 卡 S4 → 不派", code == 1 and "lite 車道不派" in out, out)
     code, out = run_gate("dispatch", spec, "S3", cwd=lroot)
-    check("lite 卡 S3 → opus(full 才 fable)", 'model="opus"' in out, out)
+    check("lite 卡 S3 → opus", 'model="opus"' in out, out)
     code, out = run_gate("dispatch", spec, "S8", cwd=lroot)
     check("專案只覆寫 S8 的 full → lite 那格照預設 sonnet", 'model="sonnet"' in out, out)
 

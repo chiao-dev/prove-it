@@ -1,7 +1,7 @@
 ---
 name: code-adversary
 description: 對抗式審查 —— 每條主張都必須附上可執行的重現(會紅的測試、或會命中的指令),跑不出來就自動作廢;懷疑測試沒守住的地方開成改壞清單,交給腳本逐條實跑。由 pipeline 的 G10 派遣,不供直接呼叫。
-model: fable
+model: opus
 effort: xhigh
 tools: Read, Grep, Glob, Bash
 ---

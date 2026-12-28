@@ -50,7 +50,7 @@ scripts/bench/recall run q.json --model fable --effort xhigh --setup "npm ci" --
 - 一份輸入有多條已知 finding 時只數命中條數(上限 = 已知條數),不逐條對到是哪一條
 - 審查者用 headless `claude -p` 跑 `agents/code-adversary.md`,隔離使用者層級的 hook 與 plugin;
   結果記 model、effort、prompt 版本(agent 定義 + bench prompt 的雜湊)與實際用到的模型
-- 一次 G10 審查的 cache 讀取中位數約 4.8M token、全吃 Fable 額度 —— 整輪要先確認再跑
+- 一次 G10 審查的 cache 讀取中位數約 4.8M token(用 fable 量的,有的方案要另外計費)—— 整輪要先確認再跑
 
 ## 漏網:`/prove-it:escape`
 
@@ -68,6 +68,9 @@ scripts/bench/recall run q.json --model fable --effort xhigh --setup "npm ci" --
 G10 must_fix 條數、漏網 —— 變差時分不出是哪一站。那時從最可疑的一格開始,在專案的 `pipeline.yaml` 寫回舊值,
 每退一格跑幾張卡再看,不要一次全退。舊值:S3 lite fable、S4 第二個讀者 opus、S7 lite opus、S8 / S9c / S12 兩條車道都 opus。
 
-升級最高到 opus:Fable 額度只留給表上本來就用它的站(S3 full、G10)。派遣一律走 `agents/` 底下的精簡定義 ——
+S3 full 與 G10 的預設在 2026-12-23 從 fable 換成 opus:Fable 在有的方案要另外計費。召回考題只用 fable 量過,
+**opus 還沒量** —— 漏網變多先懷疑這裡。要用 fable 的專案在 `models` 寫 `S3: {full: fable}`、`G10: {lite: fable, full: fable}`。
+
+升級最高到 opus,不會自動用到 Fable。派遣一律走 `agents/` 底下的精簡定義 ——
 實測開機費 `general-purpose` 31,554 token,`spec-reader`(零工具)3,137,差距九成是 tool schema。
 

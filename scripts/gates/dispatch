@@ -5,6 +5,7 @@
   dispatch <spec.yaml> <站> --result pass|fail   剛才那次交回後,這一站對應的關卡過了沒(寫程式的站才記;
                                                  S4 例外:記三張表有沒有分歧,fail = 有分歧,G9 要不要派看它)
   dispatch <spec.yaml> <站> --degraded           剛才那次撞到額度上限、派不出去:改記退一級的模型,照印的重派
+                                                 (審查類的站不退到 opus 以下,拒絕 = 停下來問人)
 
 模型查 specs/pipeline.yaml 的 models(站 × 車道),沒寫的格子用 _config.DEFAULTS。派遣一律照印的傳 model。
 升級:這一站最近 2 次是同一個模型、都記 fail → 這次升一級(haiku → sonnet → opus,最高到 opus),記 escalated。
@@ -70,7 +71,12 @@ def main(argv: list[str]) -> int:
         if last["model"] == LADDER[0]:
             print(f"✘ {last['model']} 已經是最便宜的模型,沒得退")
             return 1
-        last.update(model=LADDER[LADDER.index(last["model"]) - 1], degraded=True)
+        lower = LADDER[LADDER.index(last["model"]) - 1]
+        if station in _config.REVIEW_STATIONS and LADDER.index(lower) < LADDER.index("opus"):
+            waive = ",或照現狀(豁免 G9/10)" if station.startswith("G") else ""   # loop waive 只收 G9/10
+            print(f"✘ {station} 是審查,不退到 {lower} —— 停下來問人:等額度恢復{waive}")
+            return 1
+        last.update(model=lower, degraded=True)
         write_json(path, state)
         print(f"{card} {station}:額度用完,退一級改用 {last['model']}(證據表照現行規則標降級)")
         print(agent_line(station, card, last["model"], last.get("effort")))
