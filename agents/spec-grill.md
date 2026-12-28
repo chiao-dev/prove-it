@@ -1,7 +1,7 @@
 ---
 name: spec-grill
 description: 挑規格的洞 —— 完備性挑戰、內部矛盾、與專案現況衝突,並交出自己的解讀表(兼任歧義偵測的第一個讀者)。由 pipeline 的 S3 派遣,不供直接呼叫。
-model: fable
+model: opus
 effort: xhigh
 tools: Read, Grep, Glob
 ---

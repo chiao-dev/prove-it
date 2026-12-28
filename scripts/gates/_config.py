@@ -75,7 +75,7 @@ DEFAULTS = {
     # 沒列的車道 = 那個車道不派這一站。agents/*.md 的 frontmatter 只是沒經過 dispatch 直接派時的缺省。
     # 起始值是方案 2.2 的建議分配(chiao 決定一次全換;出事時一格一格退回去試,見 docs/measurement.md「模型表」)。
     "models": {
-        "S3": {"lite": "opus", "full": "fable"},
+        "S3": {"lite": "opus", "full": "opus"},
         "S4": {"full": ["opus", "sonnet"]},
         "S7": {"lite": "sonnet", "full": "opus"},
         "S7½": {"full": "opus"},
@@ -83,7 +83,7 @@ DEFAULTS = {
         "S9c": {"lite": "sonnet", "full": "sonnet"},
         "S12": {"lite": "sonnet", "full": "sonnet"},
         "G9": {"full": "opus"},
-        "G10": {"lite": "fable", "full": "fable"},
+        "G10": {"lite": "opus", "full": "opus"},
         "G10-fix": {"lite": "opus", "full": "opus"},
     },
     # 測試裡「這一行是斷言」長什麼樣。test-review 用它抓空測試(零斷言)。
@@ -114,7 +114,7 @@ STATION_AGENTS = {"S3": "spec-grill", "S4": "spec-reader", "S7": "red-writer", "
                   "S8": "green-writer", "S9c": "green-writer", "S12": "green-writer", "G9": "spec-oracle",
                   "G10": "code-adversary", "G10-fix": "fix-reviewer"}
 MODEL_LADDER = ["haiku", "sonnet", "opus", "fable"]
-ESCALATION_CAP = "opus"   # 連續失敗的升級最高到這裡(chiao 決定):Fable 額度只留給表上本來就用它的站
+ESCALATION_CAP = "opus"   # 連續失敗的升級最高到這裡(chiao 決定):Fable 可能另外計費,只有專案自己在 models 寫了才用
 EFFORTS = {"low", "medium", "high", "xhigh", "max"}
 OLD_MODEL_KEYS = {"draft", "review", "build"}   # 2.1 之前的格式,從沒有腳本讀過
 

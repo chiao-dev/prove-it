@@ -418,7 +418,8 @@ gh run list --branch "feat/${branch_name}" --limit 1     # 或 glab ci list
 gh run view <id> --log-failed                            # 拉失敗的 log
 ```
 
-**環境差異**(CI 上缺工具、路徑不同、權限)→ 修 CI 設定或 pipeline.yaml,重推;
+**環境差異**(CI 上缺工具、路徑不同、權限)→ 改 pipeline.yaml 就夠的,修完重推;
+要動 CI 設定檔的,先停下來給人看要改什麼,確認後才改、重推;
 **本機綠 CI 紅的關卡** → 本機證據不可信,退回 S8 當 `must_fix` 處理,走 `loop`(修的那次派遣是 `dispatch … S12`)。
 兩輪還紅 → parked,PR 留言加一行「需要你決定」。
 
@@ -610,7 +611,8 @@ scripts/gates/dispatch specs/{name}/spec.yaml S8 --result fail  # 寫程式的�
   S8 看 G0–G7 + smoke;S9c 看那條重現不再紅、G0–G7 + smoke 綠;S12 看 CI。同一站最近 2 次同模型都 `fail` →
   下次 `dispatch` 自動升一級(最高到 opus),只影響這張卡這一站。不多給修的次數。
   審查類的站(S3、S7½、G9、G10、G10-fix)不記 `--result`;S4 例外,記有沒有分歧(給 G9 看)
-- **撞到 Fable 額度上限**(派遣回來是 `You've reached your Fable limit`):`dispatch … <站> --degraded`,照它印的重派一次;
+- 預設表不用 Fable(有的方案要另外計費);專案要用就在 `models` 寫 `fable`。
+  **那種專案撞到 Fable 額度上限**(派遣回來是 `You've reached your Fable limit`):`dispatch … <站> --degraded`,照它印的重派一次;
   G10 另外記 `findings dispatched --gate G10 --model opus --degraded`。證據表會出「降級審查」標籤,不擋推。
   **不准為了省額度先用便宜的派** —— 用哪個模型只看 `dispatch` 印的
 - 主 session(orchestrator)的模型是人開 session 時選的,這張表管不到

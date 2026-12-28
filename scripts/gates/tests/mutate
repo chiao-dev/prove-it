@@ -998,9 +998,12 @@ MUTATIONS: list[tuple[str, str, str, str]] = [
      "]"),
 
     # ---- 改造方案 2.1、2.3:模型表(站 × 車道)、連續失敗升級、紀錄進 yield ----
-    ("_config.py", "升級上限變成 fable(吃掉 G10 的額度)",
+    ("_config.py", "升級上限變成 fable(自動用到可能另外計費的模型)",
      'ESCALATION_CAP = "opus"',
      'ESCALATION_CAP = "fable"'),
+    ("_config.py", "G10 預設又變回 fable",
+     '"G10": {"lite": "opus", "full": "opus"}',
+     '"G10": {"lite": "fable", "full": "fable"}'),
     ("_config.py", "專案在 pipeline.yaml 覆寫的格子沒人理",
      "    if isinstance(own, dict) and lane in own:\n        return own[lane]",
      "    if False:\n        return own[lane]"),
