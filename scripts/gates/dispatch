@@ -73,7 +73,8 @@ def main(argv: list[str]) -> int:
             return 1
         lower = LADDER[LADDER.index(last["model"]) - 1]
         if station in _config.REVIEW_STATIONS and LADDER.index(lower) < LADDER.index("opus"):
-            print(f"✘ {station} 是審查,不退到 {lower} —— 停下來問人:等額度恢復,或照現狀(豁免)")
+            waive = ",或照現狀(豁免 G9/10)" if station.startswith("G") else ""   # loop waive 只收 G9/10
+            print(f"✘ {station} 是審查,不退到 {lower} —— 停下來問人:等額度恢復{waive}")
             return 1
         last.update(model=lower, degraded=True)
         write_json(path, state)

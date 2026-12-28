@@ -3123,8 +3123,12 @@ def test_dispatch(tmp: pathlib.Path) -> None:
     check("G10 → opus(審查類的站,照表)", 'model="opus"' in out, out)
     code, out = disp("G10", "--degraded")
     check("審查用 opus 撞到額度 → --degraded 拒絕,不悄悄退到 sonnet,紀錄不變",
-          code == 1 and "停下來問人" in out and "Agent(" not in out
+          code == 1 and "停下來問人" in out and "豁免 G9/10" in out and "Agent(" not in out
           and state()["G10"][-1]["model"] == "opus" and "degraded" not in state()["G10"][-1], out)
+    disp("S3")
+    code, out = disp("S3", "--degraded")
+    check("S3 撞到額度 → 一樣拒絕,但不提豁免(loop waive 只收 G9/10)",
+          code == 1 and "等額度恢復" in out and "豁免" not in out, out)
     disp("S8")
     code, out = disp("S8", "--degraded")
     check("寫程式的站照舊可以退到 opus 以下", code == 0 and state()["S8"][-1].get("degraded") is True, out)
