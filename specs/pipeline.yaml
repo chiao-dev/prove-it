@@ -1,0 +1,23 @@
+# prove-it 自己的關卡設定。欄位說明見 scripts/gates/_config.py
+runner: swift-testing            # 佔位:red-capture 還不認得本 repo 的測試格式,所以本 repo 目前只能走 lite 卡(lite 不跑 red-capture)
+tests:
+  globs: ["scripts/gates/tests/test_*"]
+  scenario_pattern: 'case\(\s*"(SC-\d+[a-z]?)'   # 宣告用 case、斷言用 check:錨在 check 上會讓 test-review 把每條都判成空測試
+assert_pattern: 'check\('
+reachability:
+  globs: ["scripts/gates/*", "commands/*.md", "skills/**/*.md"]
+lint: "scripts/gates/tests/lint"
+test: "scripts/gates/tests/run"
+test_only: "python3"             # 每張卡的規格測試是一個可單獨執行的 test_* 檔
+smoke: "scripts/gates/tests/smoke"
+integration_branch: main
+auto_push: true
+ci: none
+rules_files: [docs/development.md]
+risk_paths:
+  permissions: []
+  privacy: []
+  payments: []
+  irreversible_data: ["scripts/gates/cleanup"]   # 會刪 worktree 與分支
+  critical_security: ["templates/ci/*"]
+  core_entrypoint: []
