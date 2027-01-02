@@ -1,0 +1,243 @@
+{
+  "findings": {
+    "M-001": {
+      "fixes": 1,
+      "status": "resolved",
+      "history": [
+        {
+          "at": "2027-01-02T02:47:14+00:00",
+          "event": "fix"
+        },
+        {
+          "at": "2027-01-02T03:10:36+00:00",
+          "event": "resolved"
+        }
+      ]
+    },
+    "M-002": {
+      "fixes": 1,
+      "status": "resolved",
+      "history": [
+        {
+          "at": "2027-01-02T02:47:14+00:00",
+          "event": "fix"
+        },
+        {
+          "at": "2027-01-02T03:10:36+00:00",
+          "event": "resolved"
+        }
+      ]
+    },
+    "M-003": {
+      "fixes": 1,
+      "status": "resolved",
+      "history": [
+        {
+          "at": "2027-01-02T02:47:14+00:00",
+          "event": "fix"
+        },
+        {
+          "at": "2027-01-02T03:10:36+00:00",
+          "event": "resolved"
+        }
+      ]
+    },
+    "M-004": {
+      "fixes": 1,
+      "status": "resolved",
+      "history": [
+        {
+          "at": "2027-01-02T02:47:14+00:00",
+          "event": "fix"
+        },
+        {
+          "at": "2027-01-02T03:10:36+00:00",
+          "event": "resolved"
+        }
+      ]
+    },
+    "M-005": {
+      "fixes": 1,
+      "status": "resolved",
+      "history": [
+        {
+          "at": "2027-01-02T02:47:14+00:00",
+          "event": "fix"
+        },
+        {
+          "at": "2027-01-02T03:10:36+00:00",
+          "event": "resolved"
+        }
+      ]
+    },
+    "M-006": {
+      "fixes": 1,
+      "status": "resolved",
+      "history": [
+        {
+          "at": "2027-01-02T02:47:14+00:00",
+          "event": "fix"
+        },
+        {
+          "at": "2027-01-02T03:10:36+00:00",
+          "event": "resolved"
+        }
+      ]
+    },
+    "M-007": {
+      "fixes": 1,
+      "status": "resolved",
+      "history": [
+        {
+          "at": "2027-01-02T02:47:14+00:00",
+          "event": "fix"
+        },
+        {
+          "at": "2027-01-02T03:10:36+00:00",
+          "event": "resolved"
+        }
+      ]
+    },
+    "M-008": {
+      "fixes": 1,
+      "status": "resolved",
+      "history": [
+        {
+          "at": "2027-01-02T02:47:14+00:00",
+          "event": "fix"
+        },
+        {
+          "at": "2027-01-02T03:10:36+00:00",
+          "event": "resolved"
+        }
+      ]
+    },
+    "M-009": {
+      "fixes": 1,
+      "status": "resolved",
+      "history": [
+        {
+          "at": "2027-01-02T02:47:14+00:00",
+          "event": "fix"
+        },
+        {
+          "at": "2027-01-02T03:10:36+00:00",
+          "event": "resolved"
+        }
+      ]
+    },
+    "M-010": {
+      "fixes": 1,
+      "status": "resolved",
+      "history": [
+        {
+          "at": "2027-01-02T02:47:14+00:00",
+          "event": "fix"
+        },
+        {
+          "at": "2027-01-02T03:10:36+00:00",
+          "event": "resolved"
+        }
+      ]
+    },
+    "M-011": {
+      "fixes": 1,
+      "status": "resolved",
+      "history": [
+        {
+          "at": "2027-01-02T02:47:14+00:00",
+          "event": "fix"
+        },
+        {
+          "at": "2027-01-02T03:10:36+00:00",
+          "event": "resolved"
+        }
+      ]
+    },
+    "M-012": {
+      "fixes": 1,
+      "status": "resolved",
+      "history": [
+        {
+          "at": "2027-01-02T02:47:14+00:00",
+          "event": "fix"
+        },
+        {
+          "at": "2027-01-02T03:10:36+00:00",
+          "event": "resolved"
+        }
+      ]
+    },
+    "M-013": {
+      "fixes": 1,
+      "status": "resolved",
+      "history": [
+        {
+          "at": "2027-01-02T02:47:14+00:00",
+          "event": "fix"
+        },
+        {
+          "at": "2027-01-02T03:10:36+00:00",
+          "event": "resolved"
+        }
+      ]
+    },
+    "M-014": {
+      "fixes": 1,
+      "status": "resolved",
+      "history": [
+        {
+          "at": "2027-01-02T02:47:14+00:00",
+          "event": "fix"
+        },
+        {
+          "at": "2027-01-02T03:10:36+00:00",
+          "event": "resolved"
+        }
+      ]
+    },
+    "M-015": {
+      "fixes": 1,
+      "status": "resolved",
+      "history": [
+        {
+          "at": "2027-01-02T02:47:14+00:00",
+          "event": "fix"
+        },
+        {
+          "at": "2027-01-02T03:10:37+00:00",
+          "event": "resolved"
+        }
+      ]
+    },
+    "M-016": {
+      "fixes": 1,
+      "status": "resolved",
+      "history": [
+        {
+          "at": "2027-01-02T02:47:14+00:00",
+          "event": "fix"
+        },
+        {
+          "at": "2027-01-02T03:10:37+00:00",
+          "event": "resolved"
+        }
+      ]
+    },
+    "M-017": {
+      "fixes": 1,
+      "status": "resolved",
+      "history": [
+        {
+          "at": "2027-01-02T02:47:14+00:00",
+          "event": "fix"
+        },
+        {
+          "at": "2027-01-02T03:10:37+00:00",
+          "event": "resolved"
+        }
+      ]
+    }
+  },
+  "redispatch": {}
+}

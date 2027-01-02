@@ -13,7 +13,7 @@
 runs --yield 拿它算每個「站 × 車道 × 模型」第一次就過的比例和升級率。
 G9 只在金流、權限、不可逆資料(旗標或路徑),或 S4 讀出分歧時才派;條件不符這支會拒絕(改造方案 2.4)。
 
-站:S3 S4 S7 S7½ S8 S9c S12 G9 G10 G10-fix
+站:S3 S4 S7 S7½ S8 S9c S12 S12½ G9 G10 G10-fix
 """
 
 from __future__ import annotations

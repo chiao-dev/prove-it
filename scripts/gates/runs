@@ -4,6 +4,7 @@
   runs                                    列出所有在飛的功能卡在哪
   runs --set <spec.yaml> S9 "驗證關"        更新狀態
   runs --set <spec.yaml> S5 "等你批說明頁" --blocked-on human
+                                          站是 S13 時,文字後面自動接 PR review 的狀態(S12½)
   runs --yield                            哪道關擋過東西、擋了幾次(origin/<整合分支> 上的 specs/_yield.jsonl,
                                           沒有 remote 才讀本機的);同一關 30 天內被豁免 ≥3 次會點名
                                           每個「站 × 車道 × 起始模型」第一次就過的比例與升級率,升級率 >30% 點名
@@ -30,6 +31,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
+import _pr_review  # noqa: E402
 from _common import (  # noqa: E402
     evidence_dir, fetch_integration, find_specs, in_flight_specs, integration_branch, own_changes, read_json, repo_root,
     sibling_worktrees, write_status,
@@ -51,9 +53,12 @@ def set_status(argv: list[str]) -> int:
     blocked = "human" if "--blocked-on" in argv else None
     if blocked and (idx := argv.index("--blocked-on")) + 1 < len(argv):
         blocked = argv[idx + 1]
-    write_status(spec_path, argv[1], argv[2], blocked)
+    label = argv[2]
+    if argv[1] == "S13":
+        label = f"{label} · {_pr_review.s13_note(spec_path)}"
+    write_status(spec_path, argv[1], label, blocked)
     flag = f" (等 {blocked})" if blocked else ""
-    print(f"{spec_path.parent.name}: {argv[1]} {argv[2]}{flag}")
+    print(f"{spec_path.parent.name}: {argv[1]} {label}{flag}")
     return 0
 
 

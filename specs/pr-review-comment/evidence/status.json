@@ -1,13 +1,28 @@
 {
-  "stage": "S5",
-  "label": "等你批說明頁",
-  "blocked_on": "human",
-  "updated_at": "2026-12-31T02:05:32+00:00",
+  "stage": "S9",
+  "label": "全綠,待 commit 後跑 delivery",
+  "blocked_on": null,
+  "updated_at": "2027-01-02T03:12:50+00:00",
   "history": [
     {
       "at": "2026-12-31T02:05:32+00:00",
       "stage": "S5",
       "blocked_on": "human"
+    },
+    {
+      "at": "2027-01-02T02:27:12+00:00",
+      "stage": "S6",
+      "blocked_on": null
+    },
+    {
+      "at": "2027-01-02T02:31:35+00:00",
+      "stage": "S8",
+      "blocked_on": null
+    },
+    {
+      "at": "2027-01-02T02:40:16+00:00",
+      "stage": "S9",
+      "blocked_on": null
     }
   ]
 }

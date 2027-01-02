@@ -1,0 +1,14 @@
+{
+  "ok": true,
+  "exit_code": 0,
+  "timed_out": false,
+  "command": "scripts/gates/tests/smoke",
+  "duration_s": 0.5,
+  "too_slow": false,
+  "screenshots": [],
+  "required_scenarios": [],
+  "scenario_results": [],
+  "evidence_errors": [],
+  "at": "2027-01-02T02:58:03+00:00",
+  "tree": "tree:e92691bfe29ba0567a8c6bd0bbd0427f617ce619"
+}

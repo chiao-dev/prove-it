@@ -9,7 +9,8 @@
   · 測試掛住導致後面靜默不執行 —— 只解析結果會誤報成全過
   · 可達性搜尋 —— git grep -E 不支援 \\b,pattern 靜默匹配不到而全部誤報
 
-用法: scripts/gates/tests/run
+用法: scripts/gates/tests/run              跑整套
+      scripts/gates/tests/run <檔>...     只依序執行這些可執行的 test_* 檔,輸出照印(pipeline 的 test_only 用)
 退出碼: 0 全過 / 1 有失敗
 """
 
@@ -3832,11 +3833,13 @@ def test_adversary_s7plus(tmp: pathlib.Path) -> None:
     child = int(pidfile.read_text().strip()) if pidfile.exists() else None
     alive = None
     if child:
-        time.sleep(0.3)
-        try:
-            os.kill(child, 0); alive = True
-        except ProcessLookupError:
-            alive = False
+        # PID 1 回收慢的容器裡,殺掉的子行程會以 zombie 多留一陣子
+        deadline = time.monotonic() + 5
+        while alive is not False and time.monotonic() < deadline:
+            try:
+                os.kill(child, 0); alive = True; time.sleep(0.1)
+            except ProcessLookupError:
+                alive = False
     check("F-014 smoke 超時 → 子行程一起死,而且不等它握著的 stdout",
           code == 1 and alive is False and elapsed < 10, f"code={code} child={child} alive={alive} {elapsed:.1f}s")
 
@@ -4240,9 +4243,24 @@ def test_escape(tmp: pathlib.Path) -> None:
           code == 0 and "G10 2" in out and "review-miss 1" in out and "outside 1" in out and "1 行讀不懂" in out, out)
 
 
+# ---------------------------------------------------------------- pr-review
+
+def test_pr_review(tmp: pathlib.Path) -> None:
+    """S12½ 的規格與回歸測試是可單獨執行的檔(pipeline 的 test_only 用它們),這裡一併算進結果。"""
+    for kind, name in (("規格", "test_pr_review"), ("回歸", "test_pr_review_regression")):
+        proc = subprocess.run([str(HERE / name)], capture_output=True, text=True)
+        failed = [ln for ln in proc.stdout.splitlines() if ln.startswith(("✘", "    "))]
+        check(f"pr-review {kind}測試(scripts/gates/tests/{name})全過", proc.returncode == 0,
+              "\n      ".join(failed) or (proc.stdout + proc.stderr)[-500:])
+
+
 # ---------------------------------------------------------------- main
 
 def main() -> int:
+    if sys.argv[1:]:
+        # 每一支都跑完再回報:前面紅了,後面的結果照樣要看得到
+        codes = [subprocess.run([str(pathlib.Path(path).resolve())]).returncode for path in sys.argv[1:]]
+        return 1 if any(codes) else 0
     with tempfile.TemporaryDirectory() as td:
         tmp = pathlib.Path(td)
         for fn in (test_spec_lint, test_spec_size_warning, test_spec_lint_allow_vague,
@@ -4255,7 +4273,7 @@ def main() -> int:
                    test_config_check, test_adversary_s7plus, test_risk_lanes, test_standing_decisions, test_release_checklist, test_dispatch,
                    test_fewer_dispatch, test_g4_cache, test_mutation,
                    test_cost_ledger,
-                   test_recall_bench, test_escape):
+                   test_recall_bench, test_escape, test_pr_review):
             try:
                 fn(tmp)
             except Exception as exc:  # noqa: BLE001

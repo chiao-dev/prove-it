@@ -16,6 +16,7 @@ description: 從一句需求到開好的 PR —— 規格撰寫(挑洞 + 隔離�
 
 **1. 證據規則。** 每一句「這是對的」都必須跑得出來。AI 提出的問題必須附**可執行的重現**
 (會紅的測試 / 會命中的指令);跑不出來就自動作廢,不需要任何人裁決。
+例外:S12½ 的 PR review 是**未實跑的主張**,只供參考、不擋任何關。
 測試有沒有真的守住,由腳本拿審查者開的改壞清單逐條實跑(`scripts/gates/mutation`),不靠誰說。
 
 **2. 凍結規則。** 規格在人類批准後凍結,規格測試在 RED 後凍結。要改是**明確事件** ——
@@ -94,7 +95,7 @@ S9a 腳本關卡 G0–G7 → S9b smoke → S9c 付費審查 G9/G10
     乾淨或只剩 ask_user → S9d pre-commit 證據表
 S10 commit → S10½ delivery 證據表 → S10¾ 同步 main
     衝突解決動到本卡 → S9c 增量審查;併完關卡紅 → S8
-S11 推 + 開 PR → S12 CI(紅或落後 main → S10¾;同步過還紅 → S8)
+S11 推 + 開 PR → S12 CI(紅或落後 main → S10¾;同步過還紅 → S8)→ S12½ PR review(不擋)
 ⏸ PR 上有「需要你決定」才叫你 → ⏸ S13 你按 merge
 ```
 
@@ -388,7 +389,9 @@ scripts/gates/dashboard specs/{name}/spec.yaml --trigger merge-main   # G0–G7 
 `specs/_release_checklist.md` 衝突:兩張卡各在檔尾加了一段,**兩段都留,都在「待驗」底下**。
 不要設 `merge=union`(發版搬「已驗」時它會默默把別張卡併進已驗段)。這個檔不影響 `synced` 的判定。
 
-### S11 自動推 + 開 PR + 證據表貼成留言
+### S11 自動推 + 開 PR + 證據表寫進 PR 描述
+
+證據表寫在 **PR 描述**;S12½ 另外貼的是 **review 留言**。本文件其他地方說「PR 留言」列出待決事項的,指的是 PR 描述的證據表。
 
 ```bash
 scripts/gates/dashboard specs/{name}/spec.yaml --trigger <同一輪的原因>   # commit 後的嚴格 delivery 裁決
@@ -398,11 +401,11 @@ gh pr create --base {INTEGRATION_BRANCH} --body-file <(scripts/gates/pr-comment 
 ```
 
 - `自動推:可以`(全綠、smoke 過、零待決事項、`auto_push: true`)→ 直接推、直接開 PR,**不叫人**
-- `不行(有待決事項)`→ 一樣推、一樣開 PR,但留言頂端是「⏸ 需要你決定」+ 條列。人只看這一則
+- `不行(有待決事項)`→ 一樣推、一樣開 PR,但 PR 描述頂端是「⏸ 需要你決定」+ 條列。人先看這一份
 - `不行(有關卡沒過)`→ 不推,退回 S8
 - `auto_push: false` → 停在這裡,把 `pr-comment` 的內容印給人,人說推才推
 
-留言裡的每一項「需要你決定」都是**選擇題**,不是 code review:parked 的 finding(照樣出貨 / 停在這 / 改規格)、
+PR 描述裡的每一項「需要你決定」都是**選擇題**,不是 code review:parked 的 finding(照樣出貨 / 停在這 / 改規格)、
 `ask_user`(要防 → 加 example;不用 → 已接受風險)、規格改了要重新批准。
 
 **整合分支受保護,永遠不直推。** 這條不因為「全綠」而例外。
@@ -424,12 +427,36 @@ gh run view <id> --log-failed                            # 拉失敗的 log
 **本機綠 CI 紅的關卡** → 本機證據不可信,退回 S8 當 `must_fix` 處理,走 `loop`(修的那次派遣是 `dispatch … S12`)。
 兩輪還紅 → parked,PR 留言加一行「需要你決定」。
 
+### S12½ PR review
+
+全新 context 的子代理只看 PR 的 diff 和本卡規格,跑 `/code-review`,結果留言在 PR 上。**只提供結論,不擋 merge。**
+`ci: none` 也要跑。依序(`<N>` 是 PR 編號):
+
+```bash
+scripts/gates/dispatch specs/{name}/spec.yaml S12½                   # 照印的 Agent(...) 派,先不要派出去
+scripts/gates/pr-review prepare specs/{name}/spec.yaml --pr <N>      # 印出的文字原樣當 prompt,不加話
+scripts/gates/pr-review post specs/{name}/spec.yaml --pr <N> <<'JSON'
+{子代理回的 JSON,原樣貼上}
+JSON
+```
+
+- `prepare` / `post` 失敗不擋:照進 S13,S13 那行會標 ⚠。`post` 說報告讀不懂或要重跑 `prepare` 時可以照做一次
+- 子代理派不出去(額度、環境)→ **不要 `post`、不要自己代寫報告**;S13 會標「沒做完」
+- **不自動修** review 提的任何一條
+
 ### S13 ⏸ 你按 merge
 
-PR 留言頂端是「✅ 全乾淨」→ 直接按。是「⏸ 需要你決定」→ 回答那幾題(在 PR 留言回,或直接跟 orchestrator 講),
-orchestrator 處理完重新留言。**orchestrator 一律不代按 merge。**
+PR 描述的證據表頂端是「✅ 全乾淨」→ 直接按。是「⏸ 需要你決定」→ 回答那幾題(在 PR 上回,或直接跟 orchestrator 講),
+orchestrator 處理完更新 PR 描述。證據表全綠、review 留言卻說要修 → 由你決定要修還是照樣合併。
+**orchestrator 一律不代按 merge。**
 
 PR 可合併、輪到你按時 `runs --set specs/{name}/spec.yaml S13 "等你按 merge" --blocked-on human`。
+**它印的那一行(含 review 必修幾條、網址、⚠)原樣轉給使用者**,不摘要、不省略。
+
+- 停在 S13 期間本卡的改動變了(指紋變了,那行會標舊版)→ 走完 S11 → S12 → S12½ 才再回 S13;
+  只改 evidence 或 `specs/policy.yaml` 不重跑
+- 使用者決定要修 review 的某條 → 先寫一條會紅的測試 → `findings add --gate G10` 收進來 → `loop fix` →
+  之後走既有的修正流程
 
 **merge 之後清掉這張卡的 worktree**(chiao 說 merge 了,或 `gh pr view` / `glab mr view` 顯示已合併):
 回主 checkout 跑 `scripts/gates/cleanup .worktrees/{name}/specs/{name}/spec.yaml`。
@@ -611,7 +638,7 @@ scripts/gates/dispatch specs/{name}/spec.yaml S8 --result fail  # 寫程式的�
 - **連續失敗就升級**:寫程式的站交回後記 `--result` —— S7 看 `red-capture`(lite 看 `test-review --mechanical-only`);
   S8 看 G0–G7 + smoke;S9c 看那條重現不再紅、G0–G7 + smoke 綠;S12 看 CI。同一站最近 2 次同模型都 `fail` →
   下次 `dispatch` 自動升一級(最高到 opus),只影響這張卡這一站。不多給修的次數。
-  審查類的站(S3、S7½、G9、G10、G10-fix)不記 `--result`;S4 例外,記有沒有分歧(給 G9 看)
+  審查類的站(S3、S7½、S12½、G9、G10、G10-fix)不記 `--result`;S4 例外,記有沒有分歧(給 G9 看)
 - 預設表不用 Fable(有的方案要另外計費);專案要用就在 `models` 寫 `fable`。
   **那種專案撞到 Fable 額度上限**(派遣回來是 `You've reached your Fable limit`):`dispatch … <站> --degraded`,照它印的重派一次;
   G10 另外記 `findings dispatched --gate G10 --model opus --degraded`。證據表會出「降級審查」標籤,不擋推。

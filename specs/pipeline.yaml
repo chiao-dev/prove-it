@@ -8,7 +8,7 @@ reachability:
   globs: ["scripts/gates/*", "commands/*.md", "skills/**/*.md"]
 lint: "scripts/gates/tests/lint"
 test: "scripts/gates/tests/run"
-test_only: "python3"             # 每張卡的規格測試是一個可單獨執行的 test_* 檔
+test_only: "scripts/gates/tests/run"  # 後面接本卡的 test_* 檔(可單獨執行),逐支跑、任一失敗就紅
 smoke: "scripts/gates/tests/smoke"
 integration_branch: main
 auto_push: true

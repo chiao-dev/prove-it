@@ -21,8 +21,9 @@ S9c 付費審查 G9/G10   三類分流:must_fix / ask_user / overbuilt;G9 有理
 S9d pre-commit 證據表  候選快照已 stage 才能 commit;絕不自動推
 S10 commit
 S10½ delivery 證據表   批准快照已 commit 且乾淨才可推
-S11 自動推 + 開 PR    證據表貼成留言;有「需要你決定」才叫你
+S11 自動推 + 開 PR    證據表寫進 PR 描述;有「需要你決定」才叫你
 S12 CI 獨立重跑       ci: none 就跳過;紅了 orchestrator 自己拉 log 修
+S12½ PR review        只看 diff 與規格的子代理跑 /code-review,結果留言在 PR;不擋 merge
 S13 ⏸ 你按 merge
 ```
 

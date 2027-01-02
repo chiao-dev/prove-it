@@ -1,0 +1,361 @@
+{
+  "items": [
+    {
+      "id": "M-001",
+      "gate": "G10",
+      "class": "must_fix",
+      "title": "測試假綠:同一行原文出現多處、行號指不出哪一行時,不能隨便挑第一處當證據(scripts/gates/pr-review)",
+      "sc": "SC-012",
+      "repro": "scripts/gates/mutation specs/pr-review-comment/spec.yaml run M-001",
+      "question": null,
+      "status": "fixed",
+      "model": "opus",
+      "at": "2027-01-02T02:46:52+00:00"
+    },
+    {
+      "id": "M-002",
+      "gate": "G10",
+      "class": "must_fix",
+      "title": "測試假綠:更新舊留言失敗時,舊內文還在不能報成已貼上(scripts/gates/pr-review)",
+      "sc": "SC-014",
+      "repro": "scripts/gates/mutation specs/pr-review-comment/spec.yaml run M-002",
+      "question": null,
+      "status": "fixed",
+      "model": "opus",
+      "at": "2027-01-02T02:46:53+00:00"
+    },
+    {
+      "id": "M-003",
+      "gate": "G10",
+      "class": "must_fix",
+      "title": "測試假綠:留言超過 100 則時要翻頁找自己那則(scripts/gates/pr-review)",
+      "sc": "SC-016",
+      "repro": "scripts/gates/mutation specs/pr-review-comment/spec.yaml run M-003",
+      "question": null,
+      "status": "fixed",
+      "model": "opus",
+      "at": "2027-01-02T02:46:53+00:00"
+    },
+    {
+      "id": "M-004",
+      "gate": "G10",
+      "class": "must_fix",
+      "title": "測試假綠:截斷切在 code span 中間時不能漏出提及(scripts/gates/pr-review)",
+      "sc": "SC-017",
+      "repro": "scripts/gates/mutation specs/pr-review-comment/spec.yaml run M-004",
+      "question": null,
+      "status": "fixed",
+      "model": "opus",
+      "at": "2027-01-02T02:46:53+00:00"
+    },
+    {
+      "id": "M-005",
+      "gate": "G10",
+      "class": "must_fix",
+      "title": "測試假綠:原文含反引號時 code span 的分隔要夠長,不然裡面的提及會跑出來(scripts/gates/pr-review)",
+      "sc": "SC-017",
+      "repro": "scripts/gates/mutation specs/pr-review-comment/spec.yaml run M-005",
+      "question": null,
+      "status": "fixed",
+      "model": "opus",
+      "at": "2027-01-02T02:46:53+00:00"
+    },
+    {
+      "id": "M-006",
+      "gate": "G10",
+      "class": "must_fix",
+      "title": "測試假綠:unverified 的文字也要跳脫提及與 issue 連結(scripts/gates/pr-review)",
+      "sc": "SC-017",
+      "repro": "scripts/gates/mutation specs/pr-review-comment/spec.yaml run M-006",
+      "question": null,
+      "status": "fixed",
+      "model": "opus",
+      "at": "2027-01-02T02:46:53+00:00"
+    },
+    {
+      "id": "M-007",
+      "gate": "G10",
+      "class": "must_fix",
+      "title": "測試假綠:要問的主張證據對不上時,結論仍是要問使用者(scripts/gates/pr-review)",
+      "sc": "SC-012",
+      "repro": "scripts/gates/mutation specs/pr-review-comment/spec.yaml run M-007",
+      "question": null,
+      "status": "fixed",
+      "model": "opus",
+      "at": "2027-01-02T02:46:53+00:00"
+    },
+    {
+      "id": "M-008",
+      "gate": "G10",
+      "class": "must_fix",
+      "title": "測試假綠:PR 的 base 不是 main 時要用 PR 自己的 base 算 diff(scripts/gates/pr-review)",
+      "sc": "SC-001",
+      "repro": "scripts/gates/mutation specs/pr-review-comment/spec.yaml run M-008",
+      "question": null,
+      "status": "fixed",
+      "model": "opus",
+      "at": "2027-01-02T02:46:53+00:00"
+    },
+    {
+      "id": "M-009",
+      "gate": "G10",
+      "class": "must_fix",
+      "title": "測試假綠:gh 真的逾時(不是 exit 1)也要走補查與 post_failed(scripts/gates/pr-review)",
+      "sc": "SC-014",
+      "repro": "scripts/gates/mutation specs/pr-review-comment/spec.yaml run M-009",
+      "question": null,
+      "status": "fixed",
+      "model": "opus",
+      "at": "2027-01-02T02:46:53+00:00"
+    },
+    {
+      "id": "M-010",
+      "gate": "G10",
+      "class": "must_fix",
+      "title": "測試假綠:檔名含空白時,刪掉的行仍查得到(scripts/gates/pr-review)",
+      "sc": "SC-013",
+      "repro": "scripts/gates/mutation specs/pr-review-comment/spec.yaml run M-010",
+      "question": null,
+      "status": "fixed",
+      "model": "opus",
+      "at": "2027-01-02T02:46:53+00:00"
+    },
+    {
+      "id": "M-011",
+      "gate": "G10",
+      "class": "must_fix",
+      "title": "測試假綠:中文檔名刪掉的行仍查得到(scripts/gates/pr-review)",
+      "sc": "SC-013",
+      "repro": "scripts/gates/mutation specs/pr-review-comment/spec.yaml run M-011",
+      "question": null,
+      "status": "fixed",
+      "model": "opus",
+      "at": "2027-01-02T02:46:53+00:00"
+    },
+    {
+      "id": "M-012",
+      "gate": "G10",
+      "class": "must_fix",
+      "title": "測試假綠:prepare 中途死掉時 S13 不能看到上一輪的結果(scripts/gates/pr-review)",
+      "sc": "SC-022",
+      "repro": "scripts/gates/mutation specs/pr-review-comment/spec.yaml run M-012",
+      "question": null,
+      "status": "fixed",
+      "model": "opus",
+      "at": "2027-01-02T02:46:53+00:00"
+    },
+    {
+      "id": "M-013",
+      "gate": "G10",
+      "class": "must_fix",
+      "title": "測試假綠:quote 少了縮排仍要對得上,真必修不能掉到沒驗到(scripts/gates/pr-review)",
+      "sc": "SC-013",
+      "repro": "scripts/gates/mutation specs/pr-review-comment/spec.yaml run M-013",
+      "question": null,
+      "status": "fixed",
+      "model": "opus",
+      "at": "2027-01-02T02:46:53+00:00"
+    },
+    {
+      "id": "M-014",
+      "gate": "G10",
+      "class": "must_fix",
+      "title": "測試假綠:必修排最前面,截斷時才不會先被切掉(scripts/gates/pr-review)",
+      "sc": "SC-017",
+      "repro": "scripts/gates/mutation specs/pr-review-comment/spec.yaml run M-014",
+      "question": null,
+      "status": "fixed",
+      "model": "opus",
+      "at": "2027-01-02T02:46:53+00:00"
+    },
+    {
+      "id": "M-015",
+      "gate": "G10",
+      "class": "must_fix",
+      "title": "測試假綠:狀態檔壞掉時 runs --set S13 仍要成功(scripts/gates/_pr_review.py)",
+      "sc": "SC-022",
+      "repro": "scripts/gates/mutation specs/pr-review-comment/spec.yaml run M-015",
+      "question": null,
+      "status": "fixed",
+      "model": "opus",
+      "at": "2027-01-02T02:46:54+00:00"
+    },
+    {
+      "id": "M-016",
+      "gate": "G10",
+      "class": "must_fix",
+      "title": "測試假綠:算不出指紋時要標 ⚠,不能當成新的(scripts/gates/_pr_review.py)",
+      "sc": "SC-021",
+      "repro": "scripts/gates/mutation specs/pr-review-comment/spec.yaml run M-016",
+      "question": null,
+      "status": "fixed",
+      "model": "opus",
+      "at": "2027-01-02T02:46:54+00:00"
+    },
+    {
+      "id": "M-017",
+      "gate": "G10",
+      "class": "must_fix",
+      "title": "測試假綠:S12½ 是審查類,不能降級到 opus 以下(scripts/gates/_config.py)",
+      "sc": "SC-004",
+      "repro": "scripts/gates/mutation specs/pr-review-comment/spec.yaml run M-017",
+      "question": null,
+      "status": "fixed",
+      "model": "opus",
+      "at": "2027-01-02T02:46:54+00:00"
+    },
+    {
+      "id": "F-001",
+      "gate": "G10",
+      "class": "ask_user",
+      "title": "/code-review 沒跑起來時,留言仍寫可合併,S13 沒有 ⚠",
+      "sc": null,
+      "repro": "python3 specs/pr-review-comment/evidence/repro/c_notrun.py",
+      "question": "要不要在報告加必填欄位 review_ran,false 就不給可合併,S13 標沒做完?",
+      "status": "confirmed",
+      "files": [
+        "scripts/gates/pr-review",
+        "scripts/gates/_pr_review.py",
+        "agents/pr-reviewer.md"
+      ],
+      "model": "opus",
+      "at": "2027-01-02T02:47:13+00:00"
+    },
+    {
+      "id": "F-002",
+      "gate": "G10",
+      "class": "ask_user",
+      "title": "留言其實貼上了,但補查也失敗時報成沒貼上",
+      "sc": null,
+      "repro": "python3 specs/pr-review-comment/evidence/repro/d_lookupfail.py",
+      "question": "補查失敗時要不要改說不確定有沒有貼上,並略過 null user、忽略結尾空白?",
+      "status": "confirmed",
+      "files": [
+        "scripts/gates/pr-review",
+        "scripts/gates/_pr_review.py"
+      ],
+      "model": "opus",
+      "at": "2027-01-02T02:47:13+00:00"
+    },
+    {
+      "id": "F-003",
+      "gate": "G10",
+      "class": "ask_user",
+      "title": "prepare 一個 PR、post 另一個 PR,會貼到別的 PR 並回報成功",
+      "sc": null,
+      "repro": "python3 specs/pr-review-comment/evidence/repro/b_wrongpr.py",
+      "question": "要不要把 PR 編號存進狀態檔,不一致就拒絕?",
+      "status": "confirmed",
+      "files": [
+        "scripts/gates/pr-review"
+      ],
+      "model": "opus",
+      "at": "2027-01-02T02:47:13+00:00"
+    },
+    {
+      "id": "F-004",
+      "gate": "G10",
+      "class": "ask_user",
+      "title": "quote 少了縮排又有多處相同時,證據行號可能標到另一行",
+      "sc": null,
+      "repro": "python3 specs/pr-review-comment/evidence/repro/a_ambiguous.py",
+      "question": "要不要優先採用報告的行號?",
+      "status": "confirmed",
+      "files": [
+        "scripts/gates/pr-review"
+      ],
+      "model": "opus",
+      "at": "2027-01-02T02:47:13+00:00"
+    },
+    {
+      "id": "F-005",
+      "gate": "G10",
+      "class": "ask_user",
+      "title": "標題寫 GH-12 或完整 issue 網址時沒有跳脫",
+      "sc": null,
+      "repro": "python3 specs/pr-review-comment/evidence/repro/i_escape.py",
+      "question": "要不要一起擋?",
+      "status": "confirmed",
+      "files": [
+        "scripts/gates/pr-review"
+      ],
+      "model": "opus",
+      "at": "2027-01-02T02:47:13+00:00"
+    },
+    {
+      "id": "F-006",
+      "gate": "G10",
+      "class": "ask_user",
+      "title": "貼上之後再 post 一次壞報告,S13 變成沒做完",
+      "sc": null,
+      "repro": "python3 specs/pr-review-comment/evidence/repro/e_badrepost.py",
+      "question": "要不要讓 posted 之後的壞報告不覆寫狀態?",
+      "status": "confirmed",
+      "files": [
+        "scripts/gates/pr-review"
+      ],
+      "model": "opus",
+      "at": "2027-01-02T02:47:13+00:00"
+    },
+    {
+      "id": "F-007",
+      "gate": "G10",
+      "class": "ask_user",
+      "title": "狀態檔被外力改出無法編碼的字元時,runs --set S13 會失敗",
+      "sc": null,
+      "repro": "python3 specs/pr-review-comment/evidence/repro/f_state.py",
+      "question": "要不要把不能編碼的字元換掉?",
+      "status": "confirmed",
+      "files": [
+        "scripts/gates/_pr_review.py"
+      ],
+      "model": "opus",
+      "at": "2027-01-02T02:47:14+00:00"
+    }
+  ],
+  "dispatched": {
+    "G10": {
+      "at": "2027-01-02T02:40:31+00:00",
+      "tree": "tree:a09402b8cb632e7526562da425c2e8a2bafc17af",
+      "diff": "diff:4c81d1692916cedc4710edf06b6fc2628de08ce86b0311c172233ef1304a2ecc",
+      "mb": "b095838be44069b2838337bbb6aff304bbfddec8",
+      "keep": "refs/pipeline/dispatch/pr-review-comment/G10/20270102T024031931761Z",
+      "model": "opus"
+    }
+  },
+  "summary": {
+    "proposed": 24,
+    "void": 0,
+    "confirmed": 24
+  },
+  "increments": [
+    {
+      "at": "2027-01-02T03:10:36+00:00",
+      "base": "tree:a09402b8cb632e7526562da425c2e8a2bafc17af",
+      "base_diff": "diff:4c81d1692916cedc4710edf06b6fc2628de08ce86b0311c172233ef1304a2ecc",
+      "tree": "tree:e92691bfe29ba0567a8c6bd0bbd0427f617ce619",
+      "diff": "diff:04789443e810c96986d5d9bb13b9a77cd5af312bfae3424918686bf0bd39a6d0",
+      "mb": "b095838be44069b2838337bbb6aff304bbfddec8",
+      "findings": [
+        "M-001",
+        "M-002",
+        "M-003",
+        "M-004",
+        "M-005",
+        "M-006",
+        "M-007",
+        "M-008",
+        "M-009",
+        "M-010",
+        "M-011",
+        "M-012",
+        "M-013",
+        "M-014",
+        "M-015",
+        "M-016",
+        "M-017"
+      ],
+      "model": "opus"
+    }
+  ]
+}
