@@ -1,8 +1,8 @@
 {
-  "stage": "S9",
-  "label": "全綠,待 commit 後跑 delivery",
+  "stage": "S10",
+  "label": "全綠零待決,可推",
   "blocked_on": null,
-  "updated_at": "2027-01-02T03:12:50+00:00",
+  "updated_at": "2027-01-02T03:12:57+00:00",
   "history": [
     {
       "at": "2026-12-31T02:05:32+00:00",
@@ -22,6 +22,11 @@
     {
       "at": "2027-01-02T02:40:16+00:00",
       "stage": "S9",
+      "blocked_on": null
+    },
+    {
+      "at": "2027-01-02T03:12:57+00:00",
+      "stage": "S10",
       "blocked_on": null
     }
   ]

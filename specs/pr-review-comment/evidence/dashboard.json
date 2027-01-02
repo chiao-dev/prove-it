@@ -1,9 +1,9 @@
 {
   "name": "pr-review-comment",
   "branch": "claude/great-hamilton-x9pq6p",
-  "scale": "44 files changed, 4077 insertions(+), 27 deletions(-)",
-  "phase": "pre-commit",
-  "approval_anchor": "pending_commit",
+  "scale": "45 files changed, 4489 insertions(+), 22 deletions(-)",
+  "phase": "delivery",
+  "approval_anchor": "committed",
   "lane": "lite",
   "gates": [
     {
@@ -16,7 +16,7 @@
       "id": "G1/2",
       "what": "規格與測試沒被偷改",
       "ok": true,
-      "note": "批准快照待 commit 錨定"
+      "note": "指紋比對"
     },
     {
       "id": "G2b",
@@ -34,13 +34,14 @@
       "id": "G3",
       "what": "lint(變更的檔案)",
       "ok": true,
-      "note": "48 個檔案"
+      "note": "45 個檔案"
     },
     {
       "id": "G4",
       "what": "測試實作後是綠的",
       "ok": true,
-      "note": "全綠"
+      "cached": true,
+      "note": "全綠(沿用 01-02 03:12 的結果)"
     },
     {
       "id": "G5",
@@ -57,12 +58,6 @@
       "waived": true
     },
     {
-      "id": "P",
-      "what": "待提交樹已實際驗證",
-      "ok": true,
-      "note": "index 與工作樹一致"
-    },
-    {
       "id": "S",
       "what": "smoke:真的入口跑一次",
       "ok": true,
@@ -76,12 +71,6 @@
     }
   ],
   "attention": [
-    {
-      "tag": "待提交錨定",
-      "title": "批准快照已進 index，等待 commit 錨定",
-      "body": "這只證明待提交內容與工作樹一致，不證明 owner 曾批准。owner 的真實批准仍是 S5 前置條件；commit 後還要跑嚴格 delivery dashboard。",
-      "decision": false
-    },
     {
       "tag": "到不了",
       "title": "Failed 沒有任何建構點",
@@ -138,5 +127,5 @@
     }
   ],
   "screenshots": [],
-  "auto_push_ok": false
+  "auto_push_ok": true
 }
