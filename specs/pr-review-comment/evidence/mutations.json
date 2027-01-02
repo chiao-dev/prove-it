@@ -1,0 +1,695 @@
+{
+  "items": [
+    {
+      "id": "M-001",
+      "gate": "G10",
+      "file": "scripts/gates/pr-review",
+      "find": "if len(hits) > 1:",
+      "replace": "if False:",
+      "title": "同一行原文出現多處、行號指不出哪一行時,不能隨便挑第一處當證據",
+      "sc": "SC-012",
+      "at": "2027-01-02T02:43:24+00:00",
+      "runs": [
+        {
+          "at": "2027-01-02T02:44:30+00:00",
+          "tree": "tree:a09402b8cb632e7526562da425c2e8a2bafc17af",
+          "tests": [
+            "scripts/gates/tests/test_pr_review"
+          ],
+          "result": "survived",
+          "exit": 0,
+          "duration_s": 8.1,
+          "tail": "iew 狀態 → S13 標 ⚠ 沒跑 PR review\n✓ SC-021 posted 之後產品碼又改了 → ⚠ review 審的是舊版,仍帶必修 1 條\n✓ SC-021 posted 之後併了 origin/main 的不相干 commit → 不算舊版\n✓ SC-021 posted 之後只改 specs/policy.yaml → 不算舊版\n✓ SC-021 沒有 review 狀態、站是 S9 → 文字照舊只有驗證關\n✓ SC-022 post_failed HTTP 403、必修 2 → ⚠ review 留言沒貼上,帶原因與必修 2 條\n✓ SC-022 只跑了 prepare(prepared)→ ⚠ PR review 沒做完\n✓ SC-022 prepare_failed 讀不到 PR → ⚠ PR review 沒做完並帶讀不到 PR\n✓ SC-022 report_invalid 報告讀不懂 → ⚠ PR review 沒做完並帶報告讀不懂\n✓ SC-030 SKILL.md 依序 S12、S12½、S13,S12½ 內依序 dispatch、prepare、post,接著 runs --set\n✓ SC-031 固定的 dashboard.json → pr-comment 輸出與改動前逐字相同,不提 PR review\n\n43/43 過,0 失敗\n"
+        },
+        {
+          "at": "2027-01-02T02:49:48+00:00",
+          "tree": "tree:e92691bfe29ba0567a8c6bd0bbd0427f617ce619",
+          "tests": [
+            "scripts/gates/tests/test_pr_review",
+            "scripts/gates/tests/test_pr_review_regression"
+          ],
+          "result": "killed",
+          "exit": 1,
+          "duration_s": 19.6,
+          "tail": "05 原文含反引號包住的 @someone → code span 分隔夠長,提及留在裡面\n✓ M-006 unverified 含 @someone 與 #12 → 留言裡沒有提及也沒有 issue 連結\n✓ M-014 報告順序是建議、要問、必修 → 留言順序是必修、要問、建議\n✓ M-002 同指紋舊留言更新時 HTTP 403、舊內文還在 → exit 1,post_failed,不報成已貼上\n✓ M-003 自己那則同指紋留言排在第 101 則 → 翻到第 2 頁找到並更新,不新貼\n✓ M-008 PR 的 base 是 develop → diff 不含 develop 上已有的檔\n✓ M-009 gh POST 卡住超過時限、留言沒貼上 → post_failed\n✓ M-009 gh POST 卡住超過時限、留言已貼上 → posted\n✓ M-012 上一輪已 posted、這次 prepare 中途被砍 → S13 說沒做完,不帶上一輪結果\n✓ M-015 狀態檔不是 JSON → runs --set S13 仍成功,標 ⚠ 狀態讀不出來\n✓ M-016 posted 之後找不到整合分支、算不出指紋 → 標 ⚠ 判斷不出是不是舊版\n✓ M-017 S12½ 用 opus 撞額度要 --degraded → 拒絕,模型留在 opus\n\n17/19 過,2 失敗\n"
+        }
+      ]
+    },
+    {
+      "id": "M-002",
+      "gate": "G10",
+      "file": "scripts/gates/pr-review",
+      "find": "if found and str(found.get(\"body\")).replace(\"\\r\\n\", \"\\n\") == body and found.get(\"html_url\"):",
+      "replace": "if found and found.get(\"html_url\"):",
+      "title": "更新舊留言失敗時,舊內文還在不能報成已貼上",
+      "sc": "SC-014",
+      "at": "2027-01-02T02:43:24+00:00",
+      "runs": [
+        {
+          "at": "2027-01-02T02:44:38+00:00",
+          "tree": "tree:a09402b8cb632e7526562da425c2e8a2bafc17af",
+          "tests": [
+            "scripts/gates/tests/test_pr_review"
+          ],
+          "result": "survived",
+          "exit": 0,
+          "duration_s": 8.1,
+          "tail": "iew 狀態 → S13 標 ⚠ 沒跑 PR review\n✓ SC-021 posted 之後產品碼又改了 → ⚠ review 審的是舊版,仍帶必修 1 條\n✓ SC-021 posted 之後併了 origin/main 的不相干 commit → 不算舊版\n✓ SC-021 posted 之後只改 specs/policy.yaml → 不算舊版\n✓ SC-021 沒有 review 狀態、站是 S9 → 文字照舊只有驗證關\n✓ SC-022 post_failed HTTP 403、必修 2 → ⚠ review 留言沒貼上,帶原因與必修 2 條\n✓ SC-022 只跑了 prepare(prepared)→ ⚠ PR review 沒做完\n✓ SC-022 prepare_failed 讀不到 PR → ⚠ PR review 沒做完並帶讀不到 PR\n✓ SC-022 report_invalid 報告讀不懂 → ⚠ PR review 沒做完並帶報告讀不懂\n✓ SC-030 SKILL.md 依序 S12、S12½、S13,S12½ 內依序 dispatch、prepare、post,接著 runs --set\n✓ SC-031 固定的 dashboard.json → pr-comment 輸出與改動前逐字相同,不提 PR review\n\n43/43 過,0 失敗\n"
+        },
+        {
+          "at": "2027-01-02T02:50:08+00:00",
+          "tree": "tree:e92691bfe29ba0567a8c6bd0bbd0427f617ce619",
+          "tests": [
+            "scripts/gates/tests/test_pr_review",
+            "scripts/gates/tests/test_pr_review_regression"
+          ],
+          "result": "killed",
+          "exit": 1,
+          "duration_s": 19.1,
+          "tail": "a', 'fingerprint': 'diff:25a39e036d6c9cf7d40646e855c4e5a9d3f74c3145fcb7058c839ddd5b4cf4ee', 'head': 'd2c9ceab888f61e8555fc838b7ba533b5a1912de', 'must_fix': 0, 'unverified_must_fix': 0, 'verdict': '可合併'}\n✓ M-003 自己那則同指紋留言排在第 101 則 → 翻到第 2 頁找到並更新,不新貼\n✓ M-008 PR 的 base 是 develop → diff 不含 develop 上已有的檔\n✓ M-009 gh POST 卡住超過時限、留言沒貼上 → post_failed\n✓ M-009 gh POST 卡住超過時限、留言已貼上 → posted\n✓ M-012 上一輪已 posted、這次 prepare 中途被砍 → S13 說沒做完,不帶上一輪結果\n✓ M-015 狀態檔不是 JSON → runs --set S13 仍成功,標 ⚠ 狀態讀不出來\n✓ M-016 posted 之後找不到整合分支、算不出指紋 → 標 ⚠ 判斷不出是不是舊版\n✓ M-017 S12½ 用 opus 撞額度要 --degraded → 拒絕,模型留在 opus\n\n18/19 過,1 失敗\n"
+        },
+        {
+          "at": "2027-01-02T02:58:48+00:00",
+          "tree": "tree:e92691bfe29ba0567a8c6bd0bbd0427f617ce619",
+          "tests": [
+            "scripts/gates/tests/test_pr_review",
+            "scripts/gates/tests/test_pr_review_regression"
+          ],
+          "result": "killed",
+          "exit": 1,
+          "duration_s": 18.7,
+          "tail": "c', 'fingerprint': 'diff:25a39e036d6c9cf7d40646e855c4e5a9d3f74c3145fcb7058c839ddd5b4cf4ee', 'head': '9ff7e13fcf9b0cc5de2dcffad9b1dabb31b59617', 'must_fix': 0, 'unverified_must_fix': 0, 'verdict': '可合併'}\n✓ M-003 自己那則同指紋留言排在第 101 則 → 翻到第 2 頁找到並更新,不新貼\n✓ M-008 PR 的 base 是 develop → diff 不含 develop 上已有的檔\n✓ M-009 gh POST 卡住超過時限、留言沒貼上 → post_failed\n✓ M-009 gh POST 卡住超過時限、留言已貼上 → posted\n✓ M-012 上一輪已 posted、這次 prepare 中途被砍 → S13 說沒做完,不帶上一輪結果\n✓ M-015 狀態檔不是 JSON → runs --set S13 仍成功,標 ⚠ 狀態讀不出來\n✓ M-016 posted 之後找不到整合分支、算不出指紋 → 標 ⚠ 判斷不出是不是舊版\n✓ M-017 S12½ 用 opus 撞額度要 --degraded → 拒絕,模型留在 opus\n\n18/19 過,1 失敗\n"
+        }
+      ]
+    },
+    {
+      "id": "M-003",
+      "gate": "G10",
+      "file": "scripts/gates/pr-review",
+      "find": "if len(items) < 100:",
+      "replace": "if len(items) < 101:",
+      "title": "留言超過 100 則時要翻頁找自己那則",
+      "sc": "SC-016",
+      "at": "2027-01-02T02:43:24+00:00",
+      "runs": [
+        {
+          "at": "2027-01-02T02:44:46+00:00",
+          "tree": "tree:a09402b8cb632e7526562da425c2e8a2bafc17af",
+          "tests": [
+            "scripts/gates/tests/test_pr_review"
+          ],
+          "result": "survived",
+          "exit": 0,
+          "duration_s": 8.2,
+          "tail": "iew 狀態 → S13 標 ⚠ 沒跑 PR review\n✓ SC-021 posted 之後產品碼又改了 → ⚠ review 審的是舊版,仍帶必修 1 條\n✓ SC-021 posted 之後併了 origin/main 的不相干 commit → 不算舊版\n✓ SC-021 posted 之後只改 specs/policy.yaml → 不算舊版\n✓ SC-021 沒有 review 狀態、站是 S9 → 文字照舊只有驗證關\n✓ SC-022 post_failed HTTP 403、必修 2 → ⚠ review 留言沒貼上,帶原因與必修 2 條\n✓ SC-022 只跑了 prepare(prepared)→ ⚠ PR review 沒做完\n✓ SC-022 prepare_failed 讀不到 PR → ⚠ PR review 沒做完並帶讀不到 PR\n✓ SC-022 report_invalid 報告讀不懂 → ⚠ PR review 沒做完並帶報告讀不懂\n✓ SC-030 SKILL.md 依序 S12、S12½、S13,S12½ 內依序 dispatch、prepare、post,接著 runs --set\n✓ SC-031 固定的 dashboard.json → pr-comment 輸出與改動前逐字相同,不提 PR review\n\n43/43 過,0 失敗\n"
+        },
+        {
+          "at": "2027-01-02T02:50:27+00:00",
+          "tree": "tree:e92691bfe29ba0567a8c6bd0bbd0427f617ce619",
+          "tests": [
+            "scripts/gates/tests/test_pr_review",
+            "scripts/gates/tests/test_pr_review_regression"
+          ],
+          "result": "killed",
+          "exit": 1,
+          "duration_s": 19.1,
+          "tail": "裡沒有提及也沒有 issue 連結\n✓ M-014 報告順序是建議、要問、必修 → 留言順序是必修、要問、建議\n✓ M-002 同指紋舊留言更新時 HTTP 403、舊內文還在 → exit 1,post_failed,不報成已貼上\n✘ M-003 自己那則同指紋留言排在第 101 則 → 翻到第 2 頁找到並更新,不新貼\n    只有一次更新 | [['POST', 'repos/{owner}/{repo}/issues/7/comments']]\n    則數不變、內文換掉 | 102\n✓ M-008 PR 的 base 是 develop → diff 不含 develop 上已有的檔\n✓ M-009 gh POST 卡住超過時限、留言沒貼上 → post_failed\n✓ M-009 gh POST 卡住超過時限、留言已貼上 → posted\n✓ M-012 上一輪已 posted、這次 prepare 中途被砍 → S13 說沒做完,不帶上一輪結果\n✓ M-015 狀態檔不是 JSON → runs --set S13 仍成功,標 ⚠ 狀態讀不出來\n✓ M-016 posted 之後找不到整合分支、算不出指紋 → 標 ⚠ 判斷不出是不是舊版\n✓ M-017 S12½ 用 opus 撞額度要 --degraded → 拒絕,模型留在 opus\n\n18/19 過,1 失敗\n"
+        }
+      ]
+    },
+    {
+      "id": "M-004",
+      "gate": "G10",
+      "file": "scripts/gates/pr-review",
+      "find": "middle = (whole if \"`\" in last else middle) + note",
+      "replace": "middle = middle + note",
+      "title": "截斷切在 code span 中間時不能漏出提及",
+      "sc": "SC-017",
+      "at": "2027-01-02T02:43:24+00:00",
+      "runs": [
+        {
+          "at": "2027-01-02T02:44:54+00:00",
+          "tree": "tree:a09402b8cb632e7526562da425c2e8a2bafc17af",
+          "tests": [
+            "scripts/gates/tests/test_pr_review"
+          ],
+          "result": "survived",
+          "exit": 0,
+          "duration_s": 8.4,
+          "tail": "iew 狀態 → S13 標 ⚠ 沒跑 PR review\n✓ SC-021 posted 之後產品碼又改了 → ⚠ review 審的是舊版,仍帶必修 1 條\n✓ SC-021 posted 之後併了 origin/main 的不相干 commit → 不算舊版\n✓ SC-021 posted 之後只改 specs/policy.yaml → 不算舊版\n✓ SC-021 沒有 review 狀態、站是 S9 → 文字照舊只有驗證關\n✓ SC-022 post_failed HTTP 403、必修 2 → ⚠ review 留言沒貼上,帶原因與必修 2 條\n✓ SC-022 只跑了 prepare(prepared)→ ⚠ PR review 沒做完\n✓ SC-022 prepare_failed 讀不到 PR → ⚠ PR review 沒做完並帶讀不到 PR\n✓ SC-022 report_invalid 報告讀不懂 → ⚠ PR review 沒做完並帶報告讀不懂\n✓ SC-030 SKILL.md 依序 S12、S12½、S13,S12½ 內依序 dispatch、prepare、post,接著 runs --set\n✓ SC-031 固定的 dashboard.json → pr-comment 輸出與改動前逐字相同,不提 PR review\n\n43/43 過,0 失敗\n"
+        },
+        {
+          "at": "2027-01-02T02:50:46+00:00",
+          "tree": "tree:e92691bfe29ba0567a8c6bd0bbd0427f617ce619",
+          "tests": [
+            "scripts/gates/tests/test_pr_review",
+            "scripts/gates/tests/test_pr_review_regression"
+          ],
+          "result": "killed",
+          "exit": 1,
+          "duration_s": 19.5,
+          "tail": "05 原文含反引號包住的 @someone → code span 分隔夠長,提及留在裡面\n✓ M-006 unverified 含 @someone 與 #12 → 留言裡沒有提及也沒有 issue 連結\n✓ M-014 報告順序是建議、要問、必修 → 留言順序是必修、要問、建議\n✓ M-002 同指紋舊留言更新時 HTTP 403、舊內文還在 → exit 1,post_failed,不報成已貼上\n✓ M-003 自己那則同指紋留言排在第 101 則 → 翻到第 2 頁找到並更新,不新貼\n✓ M-008 PR 的 base 是 develop → diff 不含 develop 上已有的檔\n✓ M-009 gh POST 卡住超過時限、留言沒貼上 → post_failed\n✓ M-009 gh POST 卡住超過時限、留言已貼上 → posted\n✓ M-012 上一輪已 posted、這次 prepare 中途被砍 → S13 說沒做完,不帶上一輪結果\n✓ M-015 狀態檔不是 JSON → runs --set S13 仍成功,標 ⚠ 狀態讀不出來\n✓ M-016 posted 之後找不到整合分支、算不出指紋 → 標 ⚠ 判斷不出是不是舊版\n✓ M-017 S12½ 用 opus 撞額度要 --degraded → 拒絕,模型留在 opus\n\n18/19 過,1 失敗\n"
+        },
+        {
+          "at": "2027-01-02T02:59:06+00:00",
+          "tree": "tree:e92691bfe29ba0567a8c6bd0bbd0427f617ce619",
+          "tests": [
+            "scripts/gates/tests/test_pr_review",
+            "scripts/gates/tests/test_pr_review_regression"
+          ],
+          "result": "killed",
+          "exit": 1,
+          "duration_s": 18.7,
+          "tail": "05 原文含反引號包住的 @someone → code span 分隔夠長,提及留在裡面\n✓ M-006 unverified 含 @someone 與 #12 → 留言裡沒有提及也沒有 issue 連結\n✓ M-014 報告順序是建議、要問、必修 → 留言順序是必修、要問、建議\n✓ M-002 同指紋舊留言更新時 HTTP 403、舊內文還在 → exit 1,post_failed,不報成已貼上\n✓ M-003 自己那則同指紋留言排在第 101 則 → 翻到第 2 頁找到並更新,不新貼\n✓ M-008 PR 的 base 是 develop → diff 不含 develop 上已有的檔\n✓ M-009 gh POST 卡住超過時限、留言沒貼上 → post_failed\n✓ M-009 gh POST 卡住超過時限、留言已貼上 → posted\n✓ M-012 上一輪已 posted、這次 prepare 中途被砍 → S13 說沒做完,不帶上一輪結果\n✓ M-015 狀態檔不是 JSON → runs --set S13 仍成功,標 ⚠ 狀態讀不出來\n✓ M-016 posted 之後找不到整合分支、算不出指紋 → 標 ⚠ 判斷不出是不是舊版\n✓ M-017 S12½ 用 opus 撞額度要 --degraded → 拒絕,模型留在 opus\n\n18/19 過,1 失敗\n"
+        }
+      ]
+    },
+    {
+      "id": "M-005",
+      "gate": "G10",
+      "file": "scripts/gates/pr-review",
+      "find": "default=0) + 1)",
+      "replace": "default=0) * 0 + 1)",
+      "title": "原文含反引號時 code span 的分隔要夠長,不然裡面的提及會跑出來",
+      "sc": "SC-017",
+      "at": "2027-01-02T02:43:24+00:00",
+      "runs": [
+        {
+          "at": "2027-01-02T02:45:03+00:00",
+          "tree": "tree:a09402b8cb632e7526562da425c2e8a2bafc17af",
+          "tests": [
+            "scripts/gates/tests/test_pr_review"
+          ],
+          "result": "survived",
+          "exit": 0,
+          "duration_s": 8.4,
+          "tail": "iew 狀態 → S13 標 ⚠ 沒跑 PR review\n✓ SC-021 posted 之後產品碼又改了 → ⚠ review 審的是舊版,仍帶必修 1 條\n✓ SC-021 posted 之後併了 origin/main 的不相干 commit → 不算舊版\n✓ SC-021 posted 之後只改 specs/policy.yaml → 不算舊版\n✓ SC-021 沒有 review 狀態、站是 S9 → 文字照舊只有驗證關\n✓ SC-022 post_failed HTTP 403、必修 2 → ⚠ review 留言沒貼上,帶原因與必修 2 條\n✓ SC-022 只跑了 prepare(prepared)→ ⚠ PR review 沒做完\n✓ SC-022 prepare_failed 讀不到 PR → ⚠ PR review 沒做完並帶讀不到 PR\n✓ SC-022 report_invalid 報告讀不懂 → ⚠ PR review 沒做完並帶報告讀不懂\n✓ SC-030 SKILL.md 依序 S12、S12½、S13,S12½ 內依序 dispatch、prepare、post,接著 runs --set\n✓ SC-031 固定的 dashboard.json → pr-comment 輸出與改動前逐字相同,不提 PR review\n\n43/43 過,0 失敗\n"
+        },
+        {
+          "at": "2027-01-02T02:51:06+00:00",
+          "tree": "tree:e92691bfe29ba0567a8c6bd0bbd0427f617ce619",
+          "tests": [
+            "scripts/gates/tests/test_pr_review",
+            "scripts/gates/tests/test_pr_review_regression"
+          ],
+          "result": "killed",
+          "exit": 1,
+          "duration_s": 19.4,
+          "tail": "邊程式碼\\n\\n以上是審查員主張,未實跑重現。審查的 commit:`aca45d6`\\n\n✓ M-006 unverified 含 @someone 與 #12 → 留言裡沒有提及也沒有 issue 連結\n✓ M-014 報告順序是建議、要問、必修 → 留言順序是必修、要問、建議\n✓ M-002 同指紋舊留言更新時 HTTP 403、舊內文還在 → exit 1,post_failed,不報成已貼上\n✓ M-003 自己那則同指紋留言排在第 101 則 → 翻到第 2 頁找到並更新,不新貼\n✓ M-008 PR 的 base 是 develop → diff 不含 develop 上已有的檔\n✓ M-009 gh POST 卡住超過時限、留言沒貼上 → post_failed\n✓ M-009 gh POST 卡住超過時限、留言已貼上 → posted\n✓ M-012 上一輪已 posted、這次 prepare 中途被砍 → S13 說沒做完,不帶上一輪結果\n✓ M-015 狀態檔不是 JSON → runs --set S13 仍成功,標 ⚠ 狀態讀不出來\n✓ M-016 posted 之後找不到整合分支、算不出指紋 → 標 ⚠ 判斷不出是不是舊版\n✓ M-017 S12½ 用 opus 撞額度要 --degraded → 拒絕,模型留在 opus\n\n18/19 過,1 失敗\n"
+        },
+        {
+          "at": "2027-01-02T02:59:25+00:00",
+          "tree": "tree:e92691bfe29ba0567a8c6bd0bbd0427f617ce619",
+          "tests": [
+            "scripts/gates/tests/test_pr_review",
+            "scripts/gates/tests/test_pr_review_regression"
+          ],
+          "result": "killed",
+          "exit": 1,
+          "duration_s": 18.7,
+          "tail": "邊程式碼\\n\\n以上是審查員主張,未實跑重現。審查的 commit:`7b29ec2`\\n\n✓ M-006 unverified 含 @someone 與 #12 → 留言裡沒有提及也沒有 issue 連結\n✓ M-014 報告順序是建議、要問、必修 → 留言順序是必修、要問、建議\n✓ M-002 同指紋舊留言更新時 HTTP 403、舊內文還在 → exit 1,post_failed,不報成已貼上\n✓ M-003 自己那則同指紋留言排在第 101 則 → 翻到第 2 頁找到並更新,不新貼\n✓ M-008 PR 的 base 是 develop → diff 不含 develop 上已有的檔\n✓ M-009 gh POST 卡住超過時限、留言沒貼上 → post_failed\n✓ M-009 gh POST 卡住超過時限、留言已貼上 → posted\n✓ M-012 上一輪已 posted、這次 prepare 中途被砍 → S13 說沒做完,不帶上一輪結果\n✓ M-015 狀態檔不是 JSON → runs --set S13 仍成功,標 ⚠ 狀態讀不出來\n✓ M-016 posted 之後找不到整合分支、算不出指紋 → 標 ⚠ 判斷不出是不是舊版\n✓ M-017 S12½ 用 opus 撞額度要 --degraded → 拒絕,模型留在 opus\n\n18/19 過,1 失敗\n"
+        }
+      ]
+    },
+    {
+      "id": "M-006",
+      "gate": "G10",
+      "file": "scripts/gates/pr-review",
+      "find": "lines += [f\"- {prose(u)}\" for u in unverified]",
+      "replace": "lines += [f\"- {u}\" for u in unverified]",
+      "title": "unverified 的文字也要跳脫提及與 issue 連結",
+      "sc": "SC-017",
+      "at": "2027-01-02T02:43:24+00:00",
+      "runs": [
+        {
+          "at": "2027-01-02T02:45:11+00:00",
+          "tree": "tree:a09402b8cb632e7526562da425c2e8a2bafc17af",
+          "tests": [
+            "scripts/gates/tests/test_pr_review"
+          ],
+          "result": "survived",
+          "exit": 0,
+          "duration_s": 8.4,
+          "tail": "iew 狀態 → S13 標 ⚠ 沒跑 PR review\n✓ SC-021 posted 之後產品碼又改了 → ⚠ review 審的是舊版,仍帶必修 1 條\n✓ SC-021 posted 之後併了 origin/main 的不相干 commit → 不算舊版\n✓ SC-021 posted 之後只改 specs/policy.yaml → 不算舊版\n✓ SC-021 沒有 review 狀態、站是 S9 → 文字照舊只有驗證關\n✓ SC-022 post_failed HTTP 403、必修 2 → ⚠ review 留言沒貼上,帶原因與必修 2 條\n✓ SC-022 只跑了 prepare(prepared)→ ⚠ PR review 沒做完\n✓ SC-022 prepare_failed 讀不到 PR → ⚠ PR review 沒做完並帶讀不到 PR\n✓ SC-022 report_invalid 報告讀不懂 → ⚠ PR review 沒做完並帶報告讀不懂\n✓ SC-030 SKILL.md 依序 S12、S12½、S13,S12½ 內依序 dispatch、prepare、post,接著 runs --set\n✓ SC-031 固定的 dashboard.json → pr-comment 輸出與改動前逐字相同,不提 PR review\n\n43/43 過,0 失敗\n"
+        },
+        {
+          "at": "2027-01-02T02:51:25+00:00",
+          "tree": "tree:e92691bfe29ba0567a8c6bd0bbd0427f617ce619",
+          "tests": [
+            "scripts/gates/tests/test_pr_review",
+            "scripts/gates/tests/test_pr_review_regression"
+          ],
+          "result": "killed",
+          "exit": 1,
+          "duration_s": 19.5,
+          "tail": "沒驗到的項目\\n\\n- 沒有實跑測試\\n- 只看 diff 與規格,沒看周邊程式碼\\n- 沒問 @someone,見 #12\\n\\n以上是審查員主張,未實跑重現。審查的 commit:`fede90c`\\n\n✓ M-014 報告順序是建議、要問、必修 → 留言順序是必修、要問、建議\n✓ M-002 同指紋舊留言更新時 HTTP 403、舊內文還在 → exit 1,post_failed,不報成已貼上\n✓ M-003 自己那則同指紋留言排在第 101 則 → 翻到第 2 頁找到並更新,不新貼\n✓ M-008 PR 的 base 是 develop → diff 不含 develop 上已有的檔\n✓ M-009 gh POST 卡住超過時限、留言沒貼上 → post_failed\n✓ M-009 gh POST 卡住超過時限、留言已貼上 → posted\n✓ M-012 上一輪已 posted、這次 prepare 中途被砍 → S13 說沒做完,不帶上一輪結果\n✓ M-015 狀態檔不是 JSON → runs --set S13 仍成功,標 ⚠ 狀態讀不出來\n✓ M-016 posted 之後找不到整合分支、算不出指紋 → 標 ⚠ 判斷不出是不是舊版\n✓ M-017 S12½ 用 opus 撞額度要 --degraded → 拒絕,模型留在 opus\n\n18/19 過,1 失敗\n"
+        }
+      ]
+    },
+    {
+      "id": "M-007",
+      "gate": "G10",
+      "file": "scripts/gates/pr-review",
+      "find": "asking = any(item[\"severity\"] == \"ask_user\" for item in report[\"findings\"])",
+      "replace": "asking = any(item[\"severity\"] == \"ask_user\" for item, _ in shown)",
+      "title": "要問的主張證據對不上時,結論仍是要問使用者",
+      "sc": "SC-012",
+      "at": "2027-01-02T02:43:24+00:00",
+      "runs": [
+        {
+          "at": "2027-01-02T02:45:20+00:00",
+          "tree": "tree:a09402b8cb632e7526562da425c2e8a2bafc17af",
+          "tests": [
+            "scripts/gates/tests/test_pr_review"
+          ],
+          "result": "survived",
+          "exit": 0,
+          "duration_s": 8.3,
+          "tail": "iew 狀態 → S13 標 ⚠ 沒跑 PR review\n✓ SC-021 posted 之後產品碼又改了 → ⚠ review 審的是舊版,仍帶必修 1 條\n✓ SC-021 posted 之後併了 origin/main 的不相干 commit → 不算舊版\n✓ SC-021 posted 之後只改 specs/policy.yaml → 不算舊版\n✓ SC-021 沒有 review 狀態、站是 S9 → 文字照舊只有驗證關\n✓ SC-022 post_failed HTTP 403、必修 2 → ⚠ review 留言沒貼上,帶原因與必修 2 條\n✓ SC-022 只跑了 prepare(prepared)→ ⚠ PR review 沒做完\n✓ SC-022 prepare_failed 讀不到 PR → ⚠ PR review 沒做完並帶讀不到 PR\n✓ SC-022 report_invalid 報告讀不懂 → ⚠ PR review 沒做完並帶報告讀不懂\n✓ SC-030 SKILL.md 依序 S12、S12½、S13,S12½ 內依序 dispatch、prepare、post,接著 runs --set\n✓ SC-031 固定的 dashboard.json → pr-comment 輸出與改動前逐字相同,不提 PR review\n\n43/43 過,0 失敗\n"
+        },
+        {
+          "at": "2027-01-02T02:51:45+00:00",
+          "tree": "tree:e92691bfe29ba0567a8c6bd0bbd0427f617ce619",
+          "tests": [
+            "scripts/gates/tests/test_pr_review",
+            "scripts/gates/tests/test_pr_review_regression"
+          ],
+          "result": "killed",
+          "exit": 1,
+          "duration_s": 19.3,
+          "tail": "05 原文含反引號包住的 @someone → code span 分隔夠長,提及留在裡面\n✓ M-006 unverified 含 @someone 與 #12 → 留言裡沒有提及也沒有 issue 連結\n✓ M-014 報告順序是建議、要問、必修 → 留言順序是必修、要問、建議\n✓ M-002 同指紋舊留言更新時 HTTP 403、舊內文還在 → exit 1,post_failed,不報成已貼上\n✓ M-003 自己那則同指紋留言排在第 101 則 → 翻到第 2 頁找到並更新,不新貼\n✓ M-008 PR 的 base 是 develop → diff 不含 develop 上已有的檔\n✓ M-009 gh POST 卡住超過時限、留言沒貼上 → post_failed\n✓ M-009 gh POST 卡住超過時限、留言已貼上 → posted\n✓ M-012 上一輪已 posted、這次 prepare 中途被砍 → S13 說沒做完,不帶上一輪結果\n✓ M-015 狀態檔不是 JSON → runs --set S13 仍成功,標 ⚠ 狀態讀不出來\n✓ M-016 posted 之後找不到整合分支、算不出指紋 → 標 ⚠ 判斷不出是不是舊版\n✓ M-017 S12½ 用 opus 撞額度要 --degraded → 拒絕,模型留在 opus\n\n18/19 過,1 失敗\n"
+        }
+      ]
+    },
+    {
+      "id": "M-008",
+      "gate": "G10",
+      "file": "scripts/gates/pr-review",
+      "find": "merge_base = _pr_review.git_text(root, \"merge-base\", \"HEAD\", f\"origin/{base}\")",
+      "replace": "merge_base = _pr_review.git_text(root, \"merge-base\", \"HEAD\", \"origin/main\")",
+      "title": "PR 的 base 不是 main 時要用 PR 自己的 base 算 diff",
+      "sc": "SC-001",
+      "at": "2027-01-02T02:43:24+00:00",
+      "runs": [
+        {
+          "at": "2027-01-02T02:45:28+00:00",
+          "tree": "tree:a09402b8cb632e7526562da425c2e8a2bafc17af",
+          "tests": [
+            "scripts/gates/tests/test_pr_review"
+          ],
+          "result": "survived",
+          "exit": 0,
+          "duration_s": 8.3,
+          "tail": "iew 狀態 → S13 標 ⚠ 沒跑 PR review\n✓ SC-021 posted 之後產品碼又改了 → ⚠ review 審的是舊版,仍帶必修 1 條\n✓ SC-021 posted 之後併了 origin/main 的不相干 commit → 不算舊版\n✓ SC-021 posted 之後只改 specs/policy.yaml → 不算舊版\n✓ SC-021 沒有 review 狀態、站是 S9 → 文字照舊只有驗證關\n✓ SC-022 post_failed HTTP 403、必修 2 → ⚠ review 留言沒貼上,帶原因與必修 2 條\n✓ SC-022 只跑了 prepare(prepared)→ ⚠ PR review 沒做完\n✓ SC-022 prepare_failed 讀不到 PR → ⚠ PR review 沒做完並帶讀不到 PR\n✓ SC-022 report_invalid 報告讀不懂 → ⚠ PR review 沒做完並帶報告讀不懂\n✓ SC-030 SKILL.md 依序 S12、S12½、S13,S12½ 內依序 dispatch、prepare、post,接著 runs --set\n✓ SC-031 固定的 dashboard.json → pr-comment 輸出與改動前逐字相同,不提 PR review\n\n43/43 過,0 失敗\n"
+        },
+        {
+          "at": "2027-01-02T02:52:04+00:00",
+          "tree": "tree:e92691bfe29ba0567a8c6bd0bbd0427f617ce619",
+          "tests": [
+            "scripts/gates/tests/test_pr_review",
+            "scripts/gates/tests/test_pr_review_regression"
+          ],
+          "result": "killed",
+          "exit": 1,
+          "duration_s": 19.8,
+          "tail": "/dev_only.txt b/dev_only.txt\\nnew file mode 100644\\nindex 0000000..4b3cec6\\n--- /dev/null\\n+++ b/dev_only.txt\\n@@ -0,0 +1 @@\\n+already on develop\\ndiff --git a/specs/demo/spec.yaml b/specs/demo/spec.yaml\\nnew file mode 100644\\nindex 0000000..84974a3\\n--- /dev/null\\n+++ b/specs/demo/spec.yaml\\n@@ -0,\n✓ M-009 gh POST 卡住超過時限、留言沒貼上 → post_failed\n✓ M-009 gh POST 卡住超過時限、留言已貼上 → posted\n✓ M-012 上一輪已 posted、這次 prepare 中途被砍 → S13 說沒做完,不帶上一輪結果\n✓ M-015 狀態檔不是 JSON → runs --set S13 仍成功,標 ⚠ 狀態讀不出來\n✓ M-016 posted 之後找不到整合分支、算不出指紋 → 標 ⚠ 判斷不出是不是舊版\n✓ M-017 S12½ 用 opus 撞額度要 --degraded → 拒絕,模型留在 opus\n\n18/19 過,1 失敗\n"
+        }
+      ]
+    },
+    {
+      "id": "M-009",
+      "gate": "G10",
+      "file": "scripts/gates/pr-review",
+      "find": "raise Failed(f\"gh {GH_TIMEOUT} 秒沒回應\") from exc",
+      "replace": "raise",
+      "title": "gh 真的逾時(不是 exit 1)也要走補查與 post_failed",
+      "sc": "SC-014",
+      "at": "2027-01-02T02:43:24+00:00",
+      "runs": [
+        {
+          "at": "2027-01-02T02:45:36+00:00",
+          "tree": "tree:a09402b8cb632e7526562da425c2e8a2bafc17af",
+          "tests": [
+            "scripts/gates/tests/test_pr_review"
+          ],
+          "result": "survived",
+          "exit": 0,
+          "duration_s": 8.4,
+          "tail": "iew 狀態 → S13 標 ⚠ 沒跑 PR review\n✓ SC-021 posted 之後產品碼又改了 → ⚠ review 審的是舊版,仍帶必修 1 條\n✓ SC-021 posted 之後併了 origin/main 的不相干 commit → 不算舊版\n✓ SC-021 posted 之後只改 specs/policy.yaml → 不算舊版\n✓ SC-021 沒有 review 狀態、站是 S9 → 文字照舊只有驗證關\n✓ SC-022 post_failed HTTP 403、必修 2 → ⚠ review 留言沒貼上,帶原因與必修 2 條\n✓ SC-022 只跑了 prepare(prepared)→ ⚠ PR review 沒做完\n✓ SC-022 prepare_failed 讀不到 PR → ⚠ PR review 沒做完並帶讀不到 PR\n✓ SC-022 report_invalid 報告讀不懂 → ⚠ PR review 沒做完並帶報告讀不懂\n✓ SC-030 SKILL.md 依序 S12、S12½、S13,S12½ 內依序 dispatch、prepare、post,接著 runs --set\n✓ SC-031 固定的 dashboard.json → pr-comment 輸出與改動前逐字相同,不提 PR review\n\n43/43 過,0 失敗\n"
+        },
+        {
+          "at": "2027-01-02T02:52:24+00:00",
+          "tree": "tree:e92691bfe29ba0567a8c6bd0bbd0427f617ce619",
+          "tests": [
+            "scripts/gates/tests/test_pr_review",
+            "scripts/gates/tests/test_pr_review_regression"
+          ],
+          "result": "killed",
+          "exit": 1,
+          "duration_s": 19.3,
+          "tail": " M-009 gh POST 卡住超過時限、留言沒貼上 → post_failed\n    TimeoutExpired(第 1270 行):Command '['gh', 'api', '-X', 'POST', 'repos/{owner}/{repo}/issues/7/comments', '--input', '-']' timed out after 3 seconds\n✘ M-009 gh POST 卡住超過時限、留言已貼上 → posted\n    TimeoutExpired(第 1270 行):Command '['gh', 'api', '-X', 'POST', 'repos/{owner}/{repo}/issues/7/comments', '--input', '-']' timed out after 3 seconds\n✓ M-012 上一輪已 posted、這次 prepare 中途被砍 → S13 說沒做完,不帶上一輪結果\n✓ M-015 狀態檔不是 JSON → runs --set S13 仍成功,標 ⚠ 狀態讀不出來\n✓ M-016 posted 之後找不到整合分支、算不出指紋 → 標 ⚠ 判斷不出是不是舊版\n✓ M-017 S12½ 用 opus 撞額度要 --degraded → 拒絕,模型留在 opus\n\n17/19 過,2 失敗\n"
+        },
+        {
+          "at": "2027-01-02T02:59:44+00:00",
+          "tree": "tree:e92691bfe29ba0567a8c6bd0bbd0427f617ce619",
+          "tests": [
+            "scripts/gates/tests/test_pr_review",
+            "scripts/gates/tests/test_pr_review_regression"
+          ],
+          "result": "killed",
+          "exit": 1,
+          "duration_s": 18.5,
+          "tail": " M-009 gh POST 卡住超過時限、留言沒貼上 → post_failed\n    TimeoutExpired(第 1270 行):Command '['gh', 'api', '-X', 'POST', 'repos/{owner}/{repo}/issues/7/comments', '--input', '-']' timed out after 3 seconds\n✘ M-009 gh POST 卡住超過時限、留言已貼上 → posted\n    TimeoutExpired(第 1270 行):Command '['gh', 'api', '-X', 'POST', 'repos/{owner}/{repo}/issues/7/comments', '--input', '-']' timed out after 3 seconds\n✓ M-012 上一輪已 posted、這次 prepare 中途被砍 → S13 說沒做完,不帶上一輪結果\n✓ M-015 狀態檔不是 JSON → runs --set S13 仍成功,標 ⚠ 狀態讀不出來\n✓ M-016 posted 之後找不到整合分支、算不出指紋 → 標 ⚠ 判斷不出是不是舊版\n✓ M-017 S12½ 用 opus 撞額度要 --degraded → 拒絕,模型留在 opus\n\n17/19 過,2 失敗\n"
+        }
+      ]
+    },
+    {
+      "id": "M-010",
+      "gate": "G10",
+      "file": "scripts/gates/pr-review",
+      "find": "names.add(line[6:].rstrip(\"\\t\"))",
+      "replace": "names.add(line[6:])",
+      "title": "檔名含空白時,刪掉的行仍查得到",
+      "sc": "SC-013",
+      "at": "2027-01-02T02:43:24+00:00",
+      "runs": [
+        {
+          "at": "2027-01-02T02:45:45+00:00",
+          "tree": "tree:a09402b8cb632e7526562da425c2e8a2bafc17af",
+          "tests": [
+            "scripts/gates/tests/test_pr_review"
+          ],
+          "result": "survived",
+          "exit": 0,
+          "duration_s": 8.5,
+          "tail": "iew 狀態 → S13 標 ⚠ 沒跑 PR review\n✓ SC-021 posted 之後產品碼又改了 → ⚠ review 審的是舊版,仍帶必修 1 條\n✓ SC-021 posted 之後併了 origin/main 的不相干 commit → 不算舊版\n✓ SC-021 posted 之後只改 specs/policy.yaml → 不算舊版\n✓ SC-021 沒有 review 狀態、站是 S9 → 文字照舊只有驗證關\n✓ SC-022 post_failed HTTP 403、必修 2 → ⚠ review 留言沒貼上,帶原因與必修 2 條\n✓ SC-022 只跑了 prepare(prepared)→ ⚠ PR review 沒做完\n✓ SC-022 prepare_failed 讀不到 PR → ⚠ PR review 沒做完並帶讀不到 PR\n✓ SC-022 report_invalid 報告讀不懂 → ⚠ PR review 沒做完並帶報告讀不懂\n✓ SC-030 SKILL.md 依序 S12、S12½、S13,S12½ 內依序 dispatch、prepare、post,接著 runs --set\n✓ SC-031 固定的 dashboard.json → pr-comment 輸出與改動前逐字相同,不提 PR review\n\n43/43 過,0 失敗\n"
+        },
+        {
+          "at": "2027-01-02T02:52:43+00:00",
+          "tree": "tree:e92691bfe29ba0567a8c6bd0bbd0427f617ce619",
+          "tests": [
+            "scripts/gates/tests/test_pr_review",
+            "scripts/gates/tests/test_pr_review_regression"
+          ],
+          "result": "killed",
+          "exit": 1,
+          "duration_s": 19.3,
+          "tail": "05 原文含反引號包住的 @someone → code span 分隔夠長,提及留在裡面\n✓ M-006 unverified 含 @someone 與 #12 → 留言裡沒有提及也沒有 issue 連結\n✓ M-014 報告順序是建議、要問、必修 → 留言順序是必修、要問、建議\n✓ M-002 同指紋舊留言更新時 HTTP 403、舊內文還在 → exit 1,post_failed,不報成已貼上\n✓ M-003 自己那則同指紋留言排在第 101 則 → 翻到第 2 頁找到並更新,不新貼\n✓ M-008 PR 的 base 是 develop → diff 不含 develop 上已有的檔\n✓ M-009 gh POST 卡住超過時限、留言沒貼上 → post_failed\n✓ M-009 gh POST 卡住超過時限、留言已貼上 → posted\n✓ M-012 上一輪已 posted、這次 prepare 中途被砍 → S13 說沒做完,不帶上一輪結果\n✓ M-015 狀態檔不是 JSON → runs --set S13 仍成功,標 ⚠ 狀態讀不出來\n✓ M-016 posted 之後找不到整合分支、算不出指紋 → 標 ⚠ 判斷不出是不是舊版\n✓ M-017 S12½ 用 opus 撞額度要 --degraded → 拒絕,模型留在 opus\n\n18/19 過,1 失敗\n"
+        },
+        {
+          "at": "2027-01-02T03:00:02+00:00",
+          "tree": "tree:e92691bfe29ba0567a8c6bd0bbd0427f617ce619",
+          "tests": [
+            "scripts/gates/tests/test_pr_review",
+            "scripts/gates/tests/test_pr_review_regression"
+          ],
+          "result": "killed",
+          "exit": 1,
+          "duration_s": 18.8,
+          "tail": "05 原文含反引號包住的 @someone → code span 分隔夠長,提及留在裡面\n✓ M-006 unverified 含 @someone 與 #12 → 留言裡沒有提及也沒有 issue 連結\n✓ M-014 報告順序是建議、要問、必修 → 留言順序是必修、要問、建議\n✓ M-002 同指紋舊留言更新時 HTTP 403、舊內文還在 → exit 1,post_failed,不報成已貼上\n✓ M-003 自己那則同指紋留言排在第 101 則 → 翻到第 2 頁找到並更新,不新貼\n✓ M-008 PR 的 base 是 develop → diff 不含 develop 上已有的檔\n✓ M-009 gh POST 卡住超過時限、留言沒貼上 → post_failed\n✓ M-009 gh POST 卡住超過時限、留言已貼上 → posted\n✓ M-012 上一輪已 posted、這次 prepare 中途被砍 → S13 說沒做完,不帶上一輪結果\n✓ M-015 狀態檔不是 JSON → runs --set S13 仍成功,標 ⚠ 狀態讀不出來\n✓ M-016 posted 之後找不到整合分支、算不出指紋 → 標 ⚠ 判斷不出是不是舊版\n✓ M-017 S12½ 用 opus 撞額度要 --degraded → 拒絕,模型留在 opus\n\n18/19 過,1 失敗\n"
+        }
+      ]
+    },
+    {
+      "id": "M-011",
+      "gate": "G10",
+      "file": "scripts/gates/pr-review",
+      "find": "\"-c\", \"core.quotePath=false\", \"diff\"",
+      "replace": "\"-c\", \"core.quotePath=true\", \"diff\"",
+      "title": "中文檔名刪掉的行仍查得到",
+      "sc": "SC-013",
+      "at": "2027-01-02T02:43:24+00:00",
+      "runs": [
+        {
+          "at": "2027-01-02T02:45:53+00:00",
+          "tree": "tree:a09402b8cb632e7526562da425c2e8a2bafc17af",
+          "tests": [
+            "scripts/gates/tests/test_pr_review"
+          ],
+          "result": "survived",
+          "exit": 0,
+          "duration_s": 8.3,
+          "tail": "iew 狀態 → S13 標 ⚠ 沒跑 PR review\n✓ SC-021 posted 之後產品碼又改了 → ⚠ review 審的是舊版,仍帶必修 1 條\n✓ SC-021 posted 之後併了 origin/main 的不相干 commit → 不算舊版\n✓ SC-021 posted 之後只改 specs/policy.yaml → 不算舊版\n✓ SC-021 沒有 review 狀態、站是 S9 → 文字照舊只有驗證關\n✓ SC-022 post_failed HTTP 403、必修 2 → ⚠ review 留言沒貼上,帶原因與必修 2 條\n✓ SC-022 只跑了 prepare(prepared)→ ⚠ PR review 沒做完\n✓ SC-022 prepare_failed 讀不到 PR → ⚠ PR review 沒做完並帶讀不到 PR\n✓ SC-022 report_invalid 報告讀不懂 → ⚠ PR review 沒做完並帶報告讀不懂\n✓ SC-030 SKILL.md 依序 S12、S12½、S13,S12½ 內依序 dispatch、prepare、post,接著 runs --set\n✓ SC-031 固定的 dashboard.json → pr-comment 輸出與改動前逐字相同,不提 PR review\n\n43/43 過,0 失敗\n"
+        },
+        {
+          "at": "2027-01-02T02:53:02+00:00",
+          "tree": "tree:e92691bfe29ba0567a8c6bd0bbd0427f617ce619",
+          "tests": [
+            "scripts/gates/tests/test_pr_review",
+            "scripts/gates/tests/test_pr_review_regression"
+          ],
+          "result": "killed",
+          "exit": 1,
+          "duration_s": 19.5,
+          "tail": "05 原文含反引號包住的 @someone → code span 分隔夠長,提及留在裡面\n✓ M-006 unverified 含 @someone 與 #12 → 留言裡沒有提及也沒有 issue 連結\n✓ M-014 報告順序是建議、要問、必修 → 留言順序是必修、要問、建議\n✓ M-002 同指紋舊留言更新時 HTTP 403、舊內文還在 → exit 1,post_failed,不報成已貼上\n✓ M-003 自己那則同指紋留言排在第 101 則 → 翻到第 2 頁找到並更新,不新貼\n✓ M-008 PR 的 base 是 develop → diff 不含 develop 上已有的檔\n✓ M-009 gh POST 卡住超過時限、留言沒貼上 → post_failed\n✓ M-009 gh POST 卡住超過時限、留言已貼上 → posted\n✓ M-012 上一輪已 posted、這次 prepare 中途被砍 → S13 說沒做完,不帶上一輪結果\n✓ M-015 狀態檔不是 JSON → runs --set S13 仍成功,標 ⚠ 狀態讀不出來\n✓ M-016 posted 之後找不到整合分支、算不出指紋 → 標 ⚠ 判斷不出是不是舊版\n✓ M-017 S12½ 用 opus 撞額度要 --degraded → 拒絕,模型留在 opus\n\n18/19 過,1 失敗\n"
+        }
+      ]
+    },
+    {
+      "id": "M-012",
+      "gate": "G10",
+      "file": "scripts/gates/pr-review",
+      "find": "_pr_review.save(path, \"prepare_failed\", reason=\"prepare 沒跑完\")",
+      "replace": "pass",
+      "title": "prepare 中途死掉時 S13 不能看到上一輪的結果",
+      "sc": "SC-022",
+      "at": "2027-01-02T02:43:24+00:00",
+      "runs": [
+        {
+          "at": "2027-01-02T02:46:01+00:00",
+          "tree": "tree:a09402b8cb632e7526562da425c2e8a2bafc17af",
+          "tests": [
+            "scripts/gates/tests/test_pr_review"
+          ],
+          "result": "survived",
+          "exit": 0,
+          "duration_s": 8.3,
+          "tail": "iew 狀態 → S13 標 ⚠ 沒跑 PR review\n✓ SC-021 posted 之後產品碼又改了 → ⚠ review 審的是舊版,仍帶必修 1 條\n✓ SC-021 posted 之後併了 origin/main 的不相干 commit → 不算舊版\n✓ SC-021 posted 之後只改 specs/policy.yaml → 不算舊版\n✓ SC-021 沒有 review 狀態、站是 S9 → 文字照舊只有驗證關\n✓ SC-022 post_failed HTTP 403、必修 2 → ⚠ review 留言沒貼上,帶原因與必修 2 條\n✓ SC-022 只跑了 prepare(prepared)→ ⚠ PR review 沒做完\n✓ SC-022 prepare_failed 讀不到 PR → ⚠ PR review 沒做完並帶讀不到 PR\n✓ SC-022 report_invalid 報告讀不懂 → ⚠ PR review 沒做完並帶報告讀不懂\n✓ SC-030 SKILL.md 依序 S12、S12½、S13,S12½ 內依序 dispatch、prepare、post,接著 runs --set\n✓ SC-031 固定的 dashboard.json → pr-comment 輸出與改動前逐字相同,不提 PR review\n\n43/43 過,0 失敗\n"
+        },
+        {
+          "at": "2027-01-02T02:53:22+00:00",
+          "tree": "tree:e92691bfe29ba0567a8c6bd0bbd0427f617ce619",
+          "tests": [
+            "scripts/gates/tests/test_pr_review",
+            "scripts/gates/tests/test_pr_review_regression"
+          ],
+          "result": "killed",
+          "exit": 1,
+          "duration_s": 19.6,
+          "tail": "meone 與 #12 → 留言裡沒有提及也沒有 issue 連結\n✓ M-014 報告順序是建議、要問、必修 → 留言順序是必修、要問、建議\n✓ M-002 同指紋舊留言更新時 HTTP 403、舊內文還在 → exit 1,post_failed,不報成已貼上\n✓ M-003 自己那則同指紋留言排在第 101 則 → 翻到第 2 頁找到並更新,不新貼\n✓ M-008 PR 的 base 是 develop → diff 不含 develop 上已有的檔\n✓ M-009 gh POST 卡住超過時限、留言沒貼上 → post_failed\n✓ M-009 gh POST 卡住超過時限、留言已貼上 → posted\n✘ M-012 上一輪已 posted、這次 prepare 中途被砍 → S13 說沒做完,不帶上一輪結果\n    沒做完 | 等你按 merge · PR review:必修 1 條 https://example.test/pull/7#c1\n✓ M-015 狀態檔不是 JSON → runs --set S13 仍成功,標 ⚠ 狀態讀不出來\n✓ M-016 posted 之後找不到整合分支、算不出指紋 → 標 ⚠ 判斷不出是不是舊版\n✓ M-017 S12½ 用 opus 撞額度要 --degraded → 拒絕,模型留在 opus\n\n18/19 過,1 失敗\n"
+        },
+        {
+          "at": "2027-01-02T03:00:21+00:00",
+          "tree": "tree:e92691bfe29ba0567a8c6bd0bbd0427f617ce619",
+          "tests": [
+            "scripts/gates/tests/test_pr_review",
+            "scripts/gates/tests/test_pr_review_regression"
+          ],
+          "result": "killed",
+          "exit": 1,
+          "duration_s": 18.8,
+          "tail": "meone 與 #12 → 留言裡沒有提及也沒有 issue 連結\n✓ M-014 報告順序是建議、要問、必修 → 留言順序是必修、要問、建議\n✓ M-002 同指紋舊留言更新時 HTTP 403、舊內文還在 → exit 1,post_failed,不報成已貼上\n✓ M-003 自己那則同指紋留言排在第 101 則 → 翻到第 2 頁找到並更新,不新貼\n✓ M-008 PR 的 base 是 develop → diff 不含 develop 上已有的檔\n✓ M-009 gh POST 卡住超過時限、留言沒貼上 → post_failed\n✓ M-009 gh POST 卡住超過時限、留言已貼上 → posted\n✘ M-012 上一輪已 posted、這次 prepare 中途被砍 → S13 說沒做完,不帶上一輪結果\n    沒做完 | 等你按 merge · PR review:必修 1 條 https://example.test/pull/7#c1\n✓ M-015 狀態檔不是 JSON → runs --set S13 仍成功,標 ⚠ 狀態讀不出來\n✓ M-016 posted 之後找不到整合分支、算不出指紋 → 標 ⚠ 判斷不出是不是舊版\n✓ M-017 S12½ 用 opus 撞額度要 --degraded → 拒絕,模型留在 opus\n\n18/19 過,1 失敗\n"
+        }
+      ]
+    },
+    {
+      "id": "M-013",
+      "gate": "G10",
+      "file": "scripts/gates/pr-review",
+      "find": "if line.strip() == quote.strip()]",
+      "replace": "if False]",
+      "title": "quote 少了縮排仍要對得上,真必修不能掉到沒驗到",
+      "sc": "SC-013",
+      "at": "2027-01-02T02:43:24+00:00",
+      "runs": [
+        {
+          "at": "2027-01-02T02:46:10+00:00",
+          "tree": "tree:a09402b8cb632e7526562da425c2e8a2bafc17af",
+          "tests": [
+            "scripts/gates/tests/test_pr_review"
+          ],
+          "result": "survived",
+          "exit": 0,
+          "duration_s": 8.1,
+          "tail": "iew 狀態 → S13 標 ⚠ 沒跑 PR review\n✓ SC-021 posted 之後產品碼又改了 → ⚠ review 審的是舊版,仍帶必修 1 條\n✓ SC-021 posted 之後併了 origin/main 的不相干 commit → 不算舊版\n✓ SC-021 posted 之後只改 specs/policy.yaml → 不算舊版\n✓ SC-021 沒有 review 狀態、站是 S9 → 文字照舊只有驗證關\n✓ SC-022 post_failed HTTP 403、必修 2 → ⚠ review 留言沒貼上,帶原因與必修 2 條\n✓ SC-022 只跑了 prepare(prepared)→ ⚠ PR review 沒做完\n✓ SC-022 prepare_failed 讀不到 PR → ⚠ PR review 沒做完並帶讀不到 PR\n✓ SC-022 report_invalid 報告讀不懂 → ⚠ PR review 沒做完並帶報告讀不懂\n✓ SC-030 SKILL.md 依序 S12、S12½、S13,S12½ 內依序 dispatch、prepare、post,接著 runs --set\n✓ SC-031 固定的 dashboard.json → pr-comment 輸出與改動前逐字相同,不提 PR review\n\n43/43 過,0 失敗\n"
+        },
+        {
+          "at": "2027-01-02T02:53:41+00:00",
+          "tree": "tree:e92691bfe29ba0567a8c6bd0bbd0427f617ce619",
+          "tests": [
+            "scripts/gates/tests/test_pr_review",
+            "scripts/gates/tests/test_pr_review_regression"
+          ],
+          "result": "killed",
+          "exit": 1,
+          "duration_s": 19.4,
+          "tail": "05 原文含反引號包住的 @someone → code span 分隔夠長,提及留在裡面\n✓ M-006 unverified 含 @someone 與 #12 → 留言裡沒有提及也沒有 issue 連結\n✓ M-014 報告順序是建議、要問、必修 → 留言順序是必修、要問、建議\n✓ M-002 同指紋舊留言更新時 HTTP 403、舊內文還在 → exit 1,post_failed,不報成已貼上\n✓ M-003 自己那則同指紋留言排在第 101 則 → 翻到第 2 頁找到並更新,不新貼\n✓ M-008 PR 的 base 是 develop → diff 不含 develop 上已有的檔\n✓ M-009 gh POST 卡住超過時限、留言沒貼上 → post_failed\n✓ M-009 gh POST 卡住超過時限、留言已貼上 → posted\n✓ M-012 上一輪已 posted、這次 prepare 中途被砍 → S13 說沒做完,不帶上一輪結果\n✓ M-015 狀態檔不是 JSON → runs --set S13 仍成功,標 ⚠ 狀態讀不出來\n✓ M-016 posted 之後找不到整合分支、算不出指紋 → 標 ⚠ 判斷不出是不是舊版\n✓ M-017 S12½ 用 opus 撞額度要 --degraded → 拒絕,模型留在 opus\n\n18/19 過,1 失敗\n"
+        }
+      ]
+    },
+    {
+      "id": "M-014",
+      "gate": "G10",
+      "file": "scripts/gates/pr-review",
+      "find": "enumerate(sorted(shown, key=lambda s: order.index(s[0][\"severity\"])), 1)",
+      "replace": "enumerate(shown, 1)",
+      "title": "必修排最前面,截斷時才不會先被切掉",
+      "sc": "SC-017",
+      "at": "2027-01-02T02:43:24+00:00",
+      "runs": [
+        {
+          "at": "2027-01-02T02:46:18+00:00",
+          "tree": "tree:a09402b8cb632e7526562da425c2e8a2bafc17af",
+          "tests": [
+            "scripts/gates/tests/test_pr_review"
+          ],
+          "result": "survived",
+          "exit": 0,
+          "duration_s": 8.4,
+          "tail": "iew 狀態 → S13 標 ⚠ 沒跑 PR review\n✓ SC-021 posted 之後產品碼又改了 → ⚠ review 審的是舊版,仍帶必修 1 條\n✓ SC-021 posted 之後併了 origin/main 的不相干 commit → 不算舊版\n✓ SC-021 posted 之後只改 specs/policy.yaml → 不算舊版\n✓ SC-021 沒有 review 狀態、站是 S9 → 文字照舊只有驗證關\n✓ SC-022 post_failed HTTP 403、必修 2 → ⚠ review 留言沒貼上,帶原因與必修 2 條\n✓ SC-022 只跑了 prepare(prepared)→ ⚠ PR review 沒做完\n✓ SC-022 prepare_failed 讀不到 PR → ⚠ PR review 沒做完並帶讀不到 PR\n✓ SC-022 report_invalid 報告讀不懂 → ⚠ PR review 沒做完並帶報告讀不懂\n✓ SC-030 SKILL.md 依序 S12、S12½、S13,S12½ 內依序 dispatch、prepare、post,接著 runs --set\n✓ SC-031 固定的 dashboard.json → pr-comment 輸出與改動前逐字相同,不提 PR review\n\n43/43 過,0 失敗\n"
+        },
+        {
+          "at": "2027-01-02T02:54:01+00:00",
+          "tree": "tree:e92691bfe29ba0567a8c6bd0bbd0427f617ce619",
+          "tests": [
+            "scripts/gates/tests/test_pr_review",
+            "scripts/gates/tests/test_pr_review_regression"
+          ],
+          "result": "killed",
+          "exit": 1,
+          "duration_s": 19.5,
+          "tail": "*建議** 建議那條\\n   - 證據:`src/a.py:3`\\n   - 原文:`total = a - b`\\n2. **要問使用者** 要問那條\\n   - 證據:`src/a.py:3`\\n   - 原文:`total = a - b`\\n3. **必修** 必修那條\\n\n✓ M-002 同指紋舊留言更新時 HTTP 403、舊內文還在 → exit 1,post_failed,不報成已貼上\n✓ M-003 自己那則同指紋留言排在第 101 則 → 翻到第 2 頁找到並更新,不新貼\n✓ M-008 PR 的 base 是 develop → diff 不含 develop 上已有的檔\n✓ M-009 gh POST 卡住超過時限、留言沒貼上 → post_failed\n✓ M-009 gh POST 卡住超過時限、留言已貼上 → posted\n✓ M-012 上一輪已 posted、這次 prepare 中途被砍 → S13 說沒做完,不帶上一輪結果\n✓ M-015 狀態檔不是 JSON → runs --set S13 仍成功,標 ⚠ 狀態讀不出來\n✓ M-016 posted 之後找不到整合分支、算不出指紋 → 標 ⚠ 判斷不出是不是舊版\n✓ M-017 S12½ 用 opus 撞額度要 --degraded → 拒絕,模型留在 opus\n\n18/19 過,1 失敗\n"
+        }
+      ]
+    },
+    {
+      "id": "M-015",
+      "gate": "G10",
+      "file": "scripts/gates/_pr_review.py",
+      "find": "return f\"⚠ PR review 狀態讀不出來:{exc!r}\"",
+      "replace": "raise",
+      "title": "狀態檔壞掉時 runs --set S13 仍要成功",
+      "sc": "SC-022",
+      "at": "2027-01-02T02:43:24+00:00",
+      "runs": [
+        {
+          "at": "2027-01-02T02:46:26+00:00",
+          "tree": "tree:a09402b8cb632e7526562da425c2e8a2bafc17af",
+          "tests": [
+            "scripts/gates/tests/test_pr_review"
+          ],
+          "result": "survived",
+          "exit": 0,
+          "duration_s": 8.5,
+          "tail": "iew 狀態 → S13 標 ⚠ 沒跑 PR review\n✓ SC-021 posted 之後產品碼又改了 → ⚠ review 審的是舊版,仍帶必修 1 條\n✓ SC-021 posted 之後併了 origin/main 的不相干 commit → 不算舊版\n✓ SC-021 posted 之後只改 specs/policy.yaml → 不算舊版\n✓ SC-021 沒有 review 狀態、站是 S9 → 文字照舊只有驗證關\n✓ SC-022 post_failed HTTP 403、必修 2 → ⚠ review 留言沒貼上,帶原因與必修 2 條\n✓ SC-022 只跑了 prepare(prepared)→ ⚠ PR review 沒做完\n✓ SC-022 prepare_failed 讀不到 PR → ⚠ PR review 沒做完並帶讀不到 PR\n✓ SC-022 report_invalid 報告讀不懂 → ⚠ PR review 沒做完並帶報告讀不懂\n✓ SC-030 SKILL.md 依序 S12、S12½、S13,S12½ 內依序 dispatch、prepare、post,接著 runs --set\n✓ SC-031 固定的 dashboard.json → pr-comment 輸出與改動前逐字相同,不提 PR review\n\n43/43 過,0 失敗\n"
+        },
+        {
+          "at": "2027-01-02T02:54:20+00:00",
+          "tree": "tree:e92691bfe29ba0567a8c6bd0bbd0427f617ce619",
+          "tests": [
+            "scripts/gates/tests/test_pr_review",
+            "scripts/gates/tests/test_pr_review_regression"
+          ],
+          "result": "killed",
+          "exit": 1,
+          "duration_s": 19.5,
+          "tail": ".argv[1:]))\\n             ~~~~^^^^^^^^^^^^^^\\n  File \"/home/user/prove-it/scripts/gates/runs\", line 343, in main\\n    return set_status(argv[1:])\\n  File \"/home/user/prove-it/sc\n    警告 | ('None', 'Traceback (most recent call last):\\n  File \"/home/user/prove-it/scripts/gates/runs\", line 383, in <module>\\n    sys.exit(main(sys.argv[1:]))\\n             ~~~~^^^^^^^^^^^^^^\\n  File \"/home/user/prove-it/scripts/gates/runs\", line 343, in main\\n    return set_status(argv[1:])\\n  File \"/home/\n✓ M-016 posted 之後找不到整合分支、算不出指紋 → 標 ⚠ 判斷不出是不是舊版\n✓ M-017 S12½ 用 opus 撞額度要 --degraded → 拒絕,模型留在 opus\n\n18/19 過,1 失敗\n"
+        },
+        {
+          "at": "2027-01-02T03:00:40+00:00",
+          "tree": "tree:e92691bfe29ba0567a8c6bd0bbd0427f617ce619",
+          "tests": [
+            "scripts/gates/tests/test_pr_review",
+            "scripts/gates/tests/test_pr_review_regression"
+          ],
+          "result": "killed",
+          "exit": 1,
+          "duration_s": 18.7,
+          "tail": ".argv[1:]))\\n             ~~~~^^^^^^^^^^^^^^\\n  File \"/home/user/prove-it/scripts/gates/runs\", line 343, in main\\n    return set_status(argv[1:])\\n  File \"/home/user/prove-it/sc\n    警告 | ('None', 'Traceback (most recent call last):\\n  File \"/home/user/prove-it/scripts/gates/runs\", line 383, in <module>\\n    sys.exit(main(sys.argv[1:]))\\n             ~~~~^^^^^^^^^^^^^^\\n  File \"/home/user/prove-it/scripts/gates/runs\", line 343, in main\\n    return set_status(argv[1:])\\n  File \"/home/\n✓ M-016 posted 之後找不到整合分支、算不出指紋 → 標 ⚠ 判斷不出是不是舊版\n✓ M-017 S12½ 用 opus 撞額度要 --degraded → 拒絕,模型留在 opus\n\n18/19 過,1 失敗\n"
+        }
+      ]
+    },
+    {
+      "id": "M-016",
+      "gate": "G10",
+      "file": "scripts/gates/_pr_review.py",
+      "find": "note = f\"⚠ 判斷不出 review 是不是舊版({exc}) · {note}\"",
+      "replace": "pass",
+      "title": "算不出指紋時要標 ⚠,不能當成新的",
+      "sc": "SC-021",
+      "at": "2027-01-02T02:43:24+00:00",
+      "runs": [
+        {
+          "at": "2027-01-02T02:46:35+00:00",
+          "tree": "tree:a09402b8cb632e7526562da425c2e8a2bafc17af",
+          "tests": [
+            "scripts/gates/tests/test_pr_review"
+          ],
+          "result": "survived",
+          "exit": 0,
+          "duration_s": 8.7,
+          "tail": "iew 狀態 → S13 標 ⚠ 沒跑 PR review\n✓ SC-021 posted 之後產品碼又改了 → ⚠ review 審的是舊版,仍帶必修 1 條\n✓ SC-021 posted 之後併了 origin/main 的不相干 commit → 不算舊版\n✓ SC-021 posted 之後只改 specs/policy.yaml → 不算舊版\n✓ SC-021 沒有 review 狀態、站是 S9 → 文字照舊只有驗證關\n✓ SC-022 post_failed HTTP 403、必修 2 → ⚠ review 留言沒貼上,帶原因與必修 2 條\n✓ SC-022 只跑了 prepare(prepared)→ ⚠ PR review 沒做完\n✓ SC-022 prepare_failed 讀不到 PR → ⚠ PR review 沒做完並帶讀不到 PR\n✓ SC-022 report_invalid 報告讀不懂 → ⚠ PR review 沒做完並帶報告讀不懂\n✓ SC-030 SKILL.md 依序 S12、S12½、S13,S12½ 內依序 dispatch、prepare、post,接著 runs --set\n✓ SC-031 固定的 dashboard.json → pr-comment 輸出與改動前逐字相同,不提 PR review\n\n43/43 過,0 失敗\n"
+        },
+        {
+          "at": "2027-01-02T02:54:40+00:00",
+          "tree": "tree:e92691bfe29ba0567a8c6bd0bbd0427f617ce619",
+          "tests": [
+            "scripts/gates/tests/test_pr_review",
+            "scripts/gates/tests/test_pr_review_regression"
+          ],
+          "result": "killed",
+          "exit": 1,
+          "duration_s": 19.7,
+          "tail": "omeone 與 #12 → 留言裡沒有提及也沒有 issue 連結\n✓ M-014 報告順序是建議、要問、必修 → 留言順序是必修、要問、建議\n✓ M-002 同指紋舊留言更新時 HTTP 403、舊內文還在 → exit 1,post_failed,不報成已貼上\n✓ M-003 自己那則同指紋留言排在第 101 則 → 翻到第 2 頁找到並更新,不新貼\n✓ M-008 PR 的 base 是 develop → diff 不含 develop 上已有的檔\n✓ M-009 gh POST 卡住超過時限、留言沒貼上 → post_failed\n✓ M-009 gh POST 卡住超過時限、留言已貼上 → posted\n✓ M-012 上一輪已 posted、這次 prepare 中途被砍 → S13 說沒做完,不帶上一輪結果\n✓ M-015 狀態檔不是 JSON → runs --set S13 仍成功,標 ⚠ 狀態讀不出來\n✘ M-016 posted 之後找不到整合分支、算不出指紋 → 標 ⚠ 判斷不出是不是舊版\n    警告 | 等你按 merge · PR review:必修 1 條 https://example.test/pull/7#c1\n✓ M-017 S12½ 用 opus 撞額度要 --degraded → 拒絕,模型留在 opus\n\n18/19 過,1 失敗\n"
+        },
+        {
+          "at": "2027-01-02T03:00:58+00:00",
+          "tree": "tree:e92691bfe29ba0567a8c6bd0bbd0427f617ce619",
+          "tests": [
+            "scripts/gates/tests/test_pr_review",
+            "scripts/gates/tests/test_pr_review_regression"
+          ],
+          "result": "killed",
+          "exit": 1,
+          "duration_s": 19.4,
+          "tail": "omeone 與 #12 → 留言裡沒有提及也沒有 issue 連結\n✓ M-014 報告順序是建議、要問、必修 → 留言順序是必修、要問、建議\n✓ M-002 同指紋舊留言更新時 HTTP 403、舊內文還在 → exit 1,post_failed,不報成已貼上\n✓ M-003 自己那則同指紋留言排在第 101 則 → 翻到第 2 頁找到並更新,不新貼\n✓ M-008 PR 的 base 是 develop → diff 不含 develop 上已有的檔\n✓ M-009 gh POST 卡住超過時限、留言沒貼上 → post_failed\n✓ M-009 gh POST 卡住超過時限、留言已貼上 → posted\n✓ M-012 上一輪已 posted、這次 prepare 中途被砍 → S13 說沒做完,不帶上一輪結果\n✓ M-015 狀態檔不是 JSON → runs --set S13 仍成功,標 ⚠ 狀態讀不出來\n✘ M-016 posted 之後找不到整合分支、算不出指紋 → 標 ⚠ 判斷不出是不是舊版\n    警告 | 等你按 merge · PR review:必修 1 條 https://example.test/pull/7#c1\n✓ M-017 S12½ 用 opus 撞額度要 --degraded → 拒絕,模型留在 opus\n\n18/19 過,1 失敗\n"
+        }
+      ]
+    },
+    {
+      "id": "M-017",
+      "gate": "G10",
+      "file": "scripts/gates/_config.py",
+      "find": "REVIEW_STATIONS = {\"S3\", \"S7½\", \"S12½\",",
+      "replace": "REVIEW_STATIONS = {\"S3\", \"S7½\",",
+      "title": "S12½ 是審查類,不能降級到 opus 以下",
+      "sc": "SC-004",
+      "at": "2027-01-02T02:43:24+00:00",
+      "runs": [
+        {
+          "at": "2027-01-02T02:46:43+00:00",
+          "tree": "tree:a09402b8cb632e7526562da425c2e8a2bafc17af",
+          "tests": [
+            "scripts/gates/tests/test_pr_review"
+          ],
+          "result": "survived",
+          "exit": 0,
+          "duration_s": 9.0,
+          "tail": "iew 狀態 → S13 標 ⚠ 沒跑 PR review\n✓ SC-021 posted 之後產品碼又改了 → ⚠ review 審的是舊版,仍帶必修 1 條\n✓ SC-021 posted 之後併了 origin/main 的不相干 commit → 不算舊版\n✓ SC-021 posted 之後只改 specs/policy.yaml → 不算舊版\n✓ SC-021 沒有 review 狀態、站是 S9 → 文字照舊只有驗證關\n✓ SC-022 post_failed HTTP 403、必修 2 → ⚠ review 留言沒貼上,帶原因與必修 2 條\n✓ SC-022 只跑了 prepare(prepared)→ ⚠ PR review 沒做完\n✓ SC-022 prepare_failed 讀不到 PR → ⚠ PR review 沒做完並帶讀不到 PR\n✓ SC-022 report_invalid 報告讀不懂 → ⚠ PR review 沒做完並帶報告讀不懂\n✓ SC-030 SKILL.md 依序 S12、S12½、S13,S12½ 內依序 dispatch、prepare、post,接著 runs --set\n✓ SC-031 固定的 dashboard.json → pr-comment 輸出與改動前逐字相同,不提 PR review\n\n43/43 過,0 失敗\n"
+        },
+        {
+          "at": "2027-01-02T02:54:59+00:00",
+          "tree": "tree:e92691bfe29ba0567a8c6bd0bbd0427f617ce619",
+          "tests": [
+            "scripts/gates/tests/test_pr_review",
+            "scripts/gates/tests/test_pr_review_regression"
+          ],
+          "result": "killed",
+          "exit": 1,
+          "duration_s": 20.0,
+          "tail": "p → diff 不含 develop 上已有的檔\n✓ M-009 gh POST 卡住超過時限、留言沒貼上 → post_failed\n✓ M-009 gh POST 卡住超過時限、留言已貼上 → posted\n✓ M-012 上一輪已 posted、這次 prepare 中途被砍 → S13 說沒做完,不帶上一輪結果\n✓ M-015 狀態檔不是 JSON → runs --set S13 仍成功,標 ⚠ 狀態讀不出來\n✓ M-016 posted 之後找不到整合分支、算不出指紋 → 標 ⚠ 判斷不出是不是舊版\n✘ M-017 S12½ 用 opus 撞額度要 --degraded → 拒絕,模型留在 opus\n    exit 1 | (0, 'demo S12½:額度用完,退一級改用 sonnet(證據表照現行規則標降級)\\nAgent(subagent_type=\"prove-it:pr-reviewer\", description=\"S12½ pr-reviewer demo\", model=\"sonnet\", prompt=...)\\n')\n    模型沒改 | [{'at': '2027-01-02T02:55:19+00:00', 'lane': 'lite', 'model': 'sonnet', 'degraded': True}]\n\n18/19 過,1 失敗\n"
+        }
+      ]
+    }
+  ]
+}

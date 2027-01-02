@@ -1,0 +1,893 @@
+#!/usr/bin/env python3
+"""pr-review(S12½)的規格測試:specs/pr-review-comment/spec.yaml。
+
+每一組 example 一條 case。git 用真的暫存 repo(origin 是本機 bare repo),gh 用 PATH 最前面的替身。
+
+用法: scripts/gates/tests/test_pr_review(argv 一律忽略)
+退出碼: 0 全過 / 1 有失敗
+"""
+
+from __future__ import annotations
+
+import contextlib
+import json
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import traceback
+
+sys.dont_write_bytecode = True
+HERE = pathlib.Path(__file__).resolve().parent
+GATES = HERE.parent
+REPO = GATES.parents[1]
+sys.path.insert(0, str(GATES))
+
+TIMEOUT = 20
+CASES: list[tuple[str, list[str]]] = []
+_current: dict = {"failures": [], "checks": 0}
+TMP = pathlib.Path()
+
+
+@contextlib.contextmanager
+def case(name: str):
+    """一條 case 丟例外只算它自己失敗,後面照跑;一個斷言都沒跑到也算失敗。"""
+    _current.update(failures=[], checks=0)
+    try:
+        yield
+        if not _current["checks"]:
+            _current["failures"].append("沒有跑到任何斷言")
+    except Exception as exc:  # noqa: BLE001
+        where = traceback.extract_tb(exc.__traceback__)[-1]
+        _current["failures"].append(f"{type(exc).__name__}(第 {where.lineno} 行):{str(exc)[:300]}")
+    CASES.append((name, list(_current["failures"])))
+
+
+def check(what: str, ok: bool, detail: object = "") -> None:
+    _current["checks"] += 1
+    if not ok:
+        _current["failures"].append(f"{what} | {str(detail)[:300]}")
+
+
+# ---------------------------------------------------------------- 樣本 repo
+
+SPEC = """\
+meta:
+  name: demo
+  ticket: null
+  capability: demo
+  change_type: ADDED
+  risk_flags: {permissions: false, privacy: false, payments: false, irreversible_data: false, critical_security: false, core_entrypoint: false}
+why: 測試用的規格
+what: {changes: [做一件事], non_goals: [不做另一件事]}
+impact:
+  files: [src/a.py]
+  call_sites: 無既有呼叫點
+requirements:
+  - id: REQ-001
+    statement: add SHALL 回傳兩數之和
+    scenarios:
+      - id: SC-001
+        mode: 6a
+        given: {a: 1, b: 2}
+        when: add
+        then: {returns: 3}
+        examples:
+          - in: {a: 1, b: 2}
+            out: {returns: 3}
+"""
+
+PIPELINE = """\
+integration_branch: main
+risk_paths: {permissions: [], privacy: [], payments: [], irreversible_data: [], critical_security: [], core_entrypoint: []}
+"""
+
+BASE_CODE = 'def add(a, b):\n    return a + b\n\n\ndef legacy():\n    return "old-behaviour"\n'
+HEAD_CODE = 'def add(a, b):\n    """加總"""\n    total = a - b\n    return total\n'
+LINE3 = "    total = a - b"
+DELETED_LINE = '    return "old-behaviour"'
+PR_URL = "https://example.test/pull/7#c"
+
+FAKE_GH = r'''#!/usr/bin/env python3
+import json, os, pathlib, sys
+path = pathlib.Path(os.environ["FAKE_GH_STATE"])
+data = json.loads(path.read_text())
+args = sys.argv[1:]
+method, endpoint, reads_stdin, i = "GET", None, False, 1
+while i < len(args):
+    if args[i] in ("-X", "--method"):
+        method, i = args[i + 1], i + 2
+    elif args[i] == "--input":
+        reads_stdin, i = args[i + 1] == "-", i + 2
+    else:
+        endpoint, i = args[i], i + 1
+payload = json.loads(sys.stdin.read()) if reads_stdin else None
+data["calls"].append([method, endpoint])
+
+def done(out=None, code=0, err=""):
+    path.write_text(json.dumps(data, ensure_ascii=False))
+    if out is not None:
+        print(json.dumps(out, ensure_ascii=False))
+    if err:
+        print(err, file=sys.stderr)
+    sys.exit(code)
+
+FORBIDDEN = "gh: Forbidden (HTTP 403)"
+repo = "repos/{owner}/{repo}/"
+if args[:1] != ["api"]:
+    done(code=1, err="fake gh: unexpected " + " ".join(args))
+if method == "GET" and endpoint == repo + "pulls/7":
+    if data["pulls"] == "403":
+        done(code=1, err=FORBIDDEN)
+    done({"state": data["state"], "head": {"sha": data["head"]}, "base": {"ref": "main"}})
+if method == "GET" and endpoint == "user":
+    done({"login": "me"})
+if method == "GET" and endpoint and endpoint.startswith(repo + "issues/7/comments?per_page=100&page="):
+    if data["lookup"] == "403":
+        done(code=1, err=FORBIDDEN)
+    page = int(endpoint.rsplit("=", 1)[1])
+    done(data["comments"][(page - 1) * 100:page * 100])
+if method == "POST" and endpoint == repo + "issues/7/comments" and payload:
+    if data["post"] == "403":
+        done(code=1, err=FORBIDDEN)
+    if data["post"] == "no_url":
+        done({"id": 999})
+    n = len(data["comments"]) + 1
+    item = {"id": n, "body": payload["body"], "html_url": f"https://example.test/pull/7#c{n}", "user": {"login": "me"}}
+    data["comments"].append(item)
+    if data["post"] == "timeout":
+        done(code=1, err="gh: context deadline exceeded")
+    done(item)
+if method == "PATCH" and endpoint and endpoint.startswith(repo + "issues/comments/") and payload:
+    for item in data["comments"]:
+        if str(item["id"]) == endpoint.rsplit("/", 1)[1]:
+            item["body"] = payload["body"]
+            done(item)
+    done(code=1, err="gh: Not Found (HTTP 404)")
+done(code=1, err=f"fake gh: unexpected {method} {endpoint}")
+'''
+
+
+def run(argv: list[str], cwd: pathlib.Path, env: dict | None = None, stdin: str = "") -> tuple[int, str]:
+    proc = subprocess.run(argv, cwd=cwd, env=env, input=stdin, capture_output=True, text=True, timeout=TIMEOUT)
+    return proc.returncode, proc.stdout + proc.stderr
+
+
+def git(cwd: pathlib.Path, *args: str) -> str:
+    proc = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, timeout=TIMEOUT)
+    if proc.returncode != 0:
+        raise RuntimeError(f"git {' '.join(args)}: {proc.stderr}")
+    return proc.stdout.strip()
+
+
+def write(root: pathlib.Path, rel: str, text: str) -> None:
+    (root / rel).parent.mkdir(parents=True, exist_ok=True)
+    (root / rel).write_text(text)
+
+
+def commit(root: pathlib.Path, message: str) -> None:
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", message)
+
+
+def template(only_evidence: bool) -> pathlib.Path:
+    """同一種樣本只建一次,之後整個目錄複製,省掉每條 case 的 git 初始化。"""
+    base = TMP / ("tpl-evidence" if only_evidence else "tpl-code")
+    if base.exists():
+        return base
+    root = base / "repo"
+    root.mkdir(parents=True)
+    git(base, "init", "-q", "--bare", "-b", "main", "origin.git")
+    git(root, "init", "-q", "-b", "main")
+    write(root, "src/a.py", BASE_CODE)
+    write(root, "specs/pipeline.yaml", PIPELINE)
+    if only_evidence:
+        write(root, "specs/demo/spec.yaml", SPEC)
+    commit(root, "base")
+    git(root, "remote", "add", "origin", str(base / "origin.git"))
+    git(root, "push", "-q", "origin", "main")
+    git(root, "checkout", "-q", "-b", "feat/demo")
+    write(root, "specs/demo/evidence/findings.json", '{"findings": []}\n')
+    if not only_evidence:
+        write(root, "src/a.py", HEAD_CODE)
+        write(root, "specs/demo/spec.yaml", SPEC)
+        write(root, "specs/_yield.jsonl", '{"name": "demo"}\n')
+        write(root, "specs/policy.yaml", "policies: []\n")
+    commit(root, "feature")
+    return base
+
+
+class World:
+    """一條 case 自己的 repo、origin 與假 gh。"""
+
+    def __init__(self, only_evidence: bool = False):
+        self.base = pathlib.Path(tempfile.mkdtemp(dir=TMP))
+        shutil.copytree(template(only_evidence), self.base, dirs_exist_ok=True)
+        self.root = self.base / "repo"
+        git(self.root, "remote", "set-url", "origin", str(self.base / "origin.git"))
+        bin_dir = self.base / "bin"
+        write(bin_dir, "gh", FAKE_GH)
+        (bin_dir / "gh").chmod(0o755)
+        self.gh_path = self.base / "gh.json"
+        self.gh_path.write_text(json.dumps({"head": git(self.root, "rev-parse", "HEAD"), "state": "open",
+                                            "pulls": "ok", "post": "ok", "lookup": "ok",
+                                            "comments": [], "calls": []}))
+        self.env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+                    "FAKE_GH_STATE": str(self.gh_path)}
+        self.cwd = self.root
+
+    @property
+    def spec(self) -> str:
+        return str(self.root / "specs/demo/spec.yaml")
+
+    def gh(self) -> dict:
+        return json.loads(self.gh_path.read_text())
+
+    def set_gh(self, **changes) -> None:
+        self.gh_path.write_text(json.dumps({**self.gh(), **changes}, ensure_ascii=False))
+
+    def state_path(self) -> pathlib.Path:
+        return pathlib.Path(git(self.root, "rev-parse", "--path-format=absolute", "--git-path",
+                                "pr-review/demo/state.json"))
+
+    def state(self) -> dict:
+        path = self.state_path()
+        return json.loads(path.read_text()) if path.exists() else {}
+
+    def prepare(self) -> tuple[int, str]:
+        return run([str(GATES / "pr-review"), "prepare", self.spec, "--pr", "7"], self.cwd, self.env)
+
+    def prepared(self) -> str:
+        """回傳 review_id。prepare 沒成功就直接丟例外,免得後面「沒有舊版」這類斷言在空狀態上碰巧為綠。"""
+        code, out = self.prepare()
+        if code != 0:
+            raise AssertionError(f"前置的 prepare 失敗 exit {code}: {out[:200]}")
+        return self.state()["review_id"]
+
+    def post(self, report: object, pr: str = "7") -> tuple[int, str]:
+        text = report if isinstance(report, str) else json.dumps(report, ensure_ascii=False)
+        return run([str(GATES / "pr-review"), "post", self.spec, "--pr", pr], self.cwd, self.env, text)
+
+    def posted(self, *findings: dict, unverified: list[str] | None = None, review_ran: bool = True) -> str:
+        """prepare + post 都要成功,回傳貼出去的那則留言內文。"""
+        review_id = self.prepared()
+        code, out = self.post(report(review_id, *findings, unverified=unverified, review_ran=review_ran))
+        if code != 0:
+            raise AssertionError(f"post 失敗 exit {code}: {out[:200]}")
+        return self.gh()["comments"][-1]["body"]
+
+    def set_s13(self, stage: str = "S13", label: str = "等你按 merge") -> tuple[int, str, dict]:
+        extra = ["--blocked-on", "human"] if stage == "S13" else []
+        code, out = run([str(GATES / "runs"), "--set", self.spec, stage, label, *extra], self.cwd, self.env)
+        path = self.root / "specs/demo/evidence/status.json"
+        return code, out, json.loads(path.read_text()) if path.exists() else {}
+
+    def writes(self) -> list[list[str]]:
+        return [c for c in self.gh()["calls"] if c[0] != "GET"]
+
+    def fingerprint(self) -> str:
+        from _state import branch_fingerprint
+        return branch_fingerprint(self.root, git(self.root, "rev-parse", "HEAD^{tree}"), "main")[0]
+
+    def seed_comment(self, fingerprint: str, login: str) -> str:
+        body = f"<!-- prove-it:pr-review {fingerprint} -->\n上一次的留言"
+        self.set_gh(comments=[{"id": 1, "body": body, "html_url": PR_URL + "1", "user": {"login": login}}])
+        return body
+
+
+def finding(severity: str = "must_fix", title: str = "相減寫成了相加的位置", file: str | None = "src/a.py",
+            line: int | None = 3, quote: str | None = LINE3, sc: str | None = None) -> dict:
+    return {"severity": severity, "title": title, "file": file, "line": line, "quote": quote, "sc": sc}
+
+
+def report(review_id: str, *findings: dict, unverified: list[str] | None = None,
+           review_ran: bool = True) -> dict:
+    return {"review_id": review_id, "review_ran": review_ran, "findings": list(findings),
+            "unverified": unverified or []}
+
+
+def after(body: str, heading: str, text: str) -> bool:
+    return heading in body and text in body[body.index(heading):]
+
+
+def section(doc: str, stage: str) -> str:
+    match = re.search(rf"^### {re.escape(stage)}(?=\s).*?(?=^##|\Z)", doc, re.M | re.S)
+    return match.group(0) if match else ""
+
+
+def frontmatter_tools(path: pathlib.Path) -> list[str]:
+    head = path.read_text().split("---")[1]
+    line = re.search(r"^tools:\s*(.*)$", head, re.M)
+    return [t for t in re.split(r"[\[\],\s]+", line.group(1)) if t] if line else []
+
+
+# ---------------------------------------------------------------- REQ-001
+
+def req_001() -> None:
+    with case("SC-001 PR 改了程式、規格、證據、_yield、policy → prepare 只給 pr.diff 與 spec.yaml,力度 medium"):
+        w = World()
+        code, out = w.prepare()
+        check("exit 0", code == 0, out)
+        inputs = w.state_path().parent / "input"
+        names = sorted(p.name for p in inputs.iterdir()) if inputs.exists() else []
+        check("素材檔只有兩個", names == ["pr.diff", "spec.yaml"], names)
+        diff = (inputs / "pr.diff").read_text()
+        files = sorted(set(re.findall(r"^diff --git a/(\S+) b/", diff, re.M)))
+        check("diff 裡的檔", files == sorted(["src/a.py", "specs/demo/spec.yaml"]), files)
+        check("spec.yaml 是該卡規格", (inputs / "spec.yaml").read_text() == SPEC)
+        check("派遣文字有兩個絕對路徑",
+              str(inputs / "pr.diff") in out and str(inputs / "spec.yaml") in out, out)
+        check("力度釘死 medium 與 --max-findings default", "medium" in out and "--max-findings default" in out, out)
+        review_id = w.state().get("review_id")
+        check("派遣文字帶本次 review_id", bool(review_id) and review_id in out, w.state())
+        check("狀態 prepared", w.state().get("state") == "prepared", w.state())
+        check("不弄髒工作樹", git(w.root, "status", "--porcelain") == "")
+
+    with case("SC-002 PR 只改了證據檔 → prepare exit 1 說 diff 是空的"):
+        w = World(only_evidence=True)
+        code, out = w.prepare()
+        check("exit 1", code == 1, (code, out))
+        check("訊息", "diff 是空的" in out, out)
+        check("狀態", w.state().get("state") == "prepare_failed", w.state())
+
+    with case("SC-003 本機 head 與 PR head 不同 → exit 1 說本機與 PR 的 head 不同"):
+        w = World()
+        w.set_gh(head="b" * 40)
+        code, out = w.prepare()
+        check("exit 1", code == 1, (code, out))
+        check("訊息", "本機與 PR 的 head 不同" in out, out)
+        check("狀態", w.state().get("state") == "prepare_failed", w.state())
+
+    with case("SC-003 gh 讀 PR 回 HTTP 403 → exit 1 說讀不到 PR"):
+        w = World()
+        w.set_gh(pulls="403")
+        code, out = w.prepare()
+        check("exit 1", code == 1, (code, out))
+        check("訊息", "讀不到 PR" in out, out)
+        check("狀態", w.state().get("state") == "prepare_failed", w.state())
+
+    with case("SC-003 PR 是 closed → exit 1 說 PR 已經關閉"):
+        w = World()
+        w.set_gh(state="closed")
+        code, out = w.prepare()
+        check("exit 1", code == 1, (code, out))
+        check("訊息", "PR 已經關閉" in out, out)
+        check("狀態", w.state().get("state") == "prepare_failed", w.state())
+
+    with case("SC-003 git fetch base 失敗(本機仍有舊的 origin/main)→ exit 1 說抓不到 base"):
+        w = World()
+        git(w.root, "remote", "set-url", "origin", str(w.base / "no-such-origin"))
+        code, out = w.prepare()
+        check("exit 1", code == 1, (code, out))
+        check("訊息", "抓不到 base" in out, out)
+        check("狀態", w.state().get("state") == "prepare_failed", w.state())
+
+    with case("SC-004 lite 卡派 S12½ → prove-it:pr-reviewer、opus、tools 只有四個"):
+        tools = frontmatter_tools(REPO / "agents/pr-reviewer.md") if (REPO / "agents/pr-reviewer.md").exists() else []
+        check("agent tools", sorted(tools) == sorted(["Read", "Grep", "Glob", "Skill"]), tools)
+        w = World()
+        code, out = run([str(GATES / "dispatch"), w.spec, "S12½"], w.root, w.env)
+        check("dispatch exit 0", code == 0, out)
+        check("subagent_type", 'subagent_type="prove-it:pr-reviewer"' in out, out)
+        check("lite 車道用 opus", "lite" in out and 'model="opus"' in out, out)
+
+
+# ---------------------------------------------------------------- REQ-002
+
+def req_002() -> None:
+    with case("SC-010 必修 1、要問 1、建議 1 → 要修,貼到 issues/7/comments,證據 src/a.py:3"):
+        w = World()
+        body = w.posted(finding("must_fix", "必修那條"), finding("ask_user", "要問那條"),
+                        finding("suggestion", "建議那條"))
+        check("結論要修", w.state().get("verdict") == "要修" and "要修" in body, body)
+        check("只有一次寫入:POST 到 issues/7/comments",
+              w.writes() == [["POST", "repos/{owner}/{repo}/issues/7/comments"]], w.writes())
+        check("證據位置", "src/a.py:3" in body, body)
+        check("三條都列出", all(t in body for t in ("必修那條", "要問那條", "建議那條")), body)
+        check("狀態 posted 且記留言網址",
+              w.state().get("state") == "posted" and w.state().get("url") == PR_URL + "1", w.state())
+        check("必修條數 1", w.state().get("must_fix") == 1, w.state())
+
+    with case("SC-010 要問 1、建議 1、沒有必修 → 要問使用者"):
+        w = World()
+        body = w.posted(finding("ask_user", "要問那條"), finding("suggestion", "建議那條"))
+        check("結論", w.state().get("verdict") == "要問使用者" and "要問使用者" in body, body)
+
+    with case("SC-010 只有建議 1 → 可合併"):
+        w = World()
+        body = w.posted(finding("suggestion", "建議那條"))
+        check("結論", w.state().get("verdict") == "可合併" and "可合併" in body, body)
+
+    with case("SC-011 沒有 findings 也沒有 unverified → 可合併、沒有發現問題、仍註明沒有實跑測試"):
+        w = World()
+        body = w.posted()
+        check("結論", w.state().get("verdict") == "可合併" and "可合併" in body, body)
+        check("問題欄", "沒有發現問題" in body, body)
+        check("固定的沒驗到", "沒有實跑測試" in body, body)
+
+    with case("SC-011 沒有 findings、unverified 是沒看到呼叫端 → 可合併且留言列出沒看到呼叫端"):
+        w = World()
+        body = w.posted(unverified=["沒看到呼叫端"])
+        check("結論可合併", w.state().get("verdict") == "可合併", w.state())
+        check("列在沒驗到的項目", after(body, "沒驗到的項目", "沒看到呼叫端"), body)
+
+    with case("SC-011 review_ran true、沒有 findings → 可合併,固定註明周邊程式碼只看了一部分,不再說沒看周邊程式碼"):
+        w = World()
+        body = w.posted(review_ran=True)
+        check("結論", w.state().get("verdict") == "可合併" and "可合併" in body, body)
+        check("固定的沒驗到", after(body, "沒驗到的項目", "周邊程式碼只看了 /code-review 自己去讀的部分"), body)
+        check("舊句子拿掉", "沒看周邊程式碼" not in body, body)
+
+    with case("SC-011 review_ran false、沒有 findings → 照樣貼,要問使用者,寫 /code-review 沒跑起來,不說可合併或沒問題"):
+        w = World()
+        # posted() 在 post 非 exit 0 時會丟例外
+        body = w.posted(review_ran=False)
+        check("結論", w.state().get("verdict") == "要問使用者" and "要問使用者" in body, body)
+        check("列在沒驗到的項目", after(body, "沒驗到的項目", "/code-review 沒跑起來"), body)
+        check("整則沒有可合併與沒有發現問題", "可合併" not in body and "沒有發現問題" not in body, body)
+
+    with case("SC-011 review_ran false、必修 1 → 結論仍是要修,留言寫 /code-review 沒跑起來"):
+        w = World()
+        body = w.posted(finding(), review_ran=False)
+        check("結論", w.state().get("verdict") == "要修" and "要修" in body, body)
+        check("列在沒驗到的項目", after(body, "沒驗到的項目", "/code-review 沒跑起來"), body)
+
+    with case("SC-012 必修的 quote 在檔案裡找不到 → 要問使用者,移到沒驗到的項目:原文對不上"):
+        w = World()
+        body = w.posted(finding(title="捏造的那條", quote="不存在的原文"))
+        check("結論", w.state().get("verdict") == "要問使用者" and "要問使用者" in body, body)
+        check("必修 0 條、對不上 1 條",
+              w.state().get("must_fix") == 0 and w.state().get("unverified_must_fix") == 1, w.state())
+        check("移到沒驗到的項目", after(body, "沒驗到的項目", "捏造的那條"), body)
+        check("原因", after(body, "沒驗到的項目", "原文對不上"), body)
+
+    with case("SC-012 必修沒有 file、quote、sc → 要問使用者,移到沒驗到的項目:沒附證據"):
+        w = World()
+        body = w.posted(finding(title="空口那條", file=None, line=None, quote=None))
+        check("結論", w.state().get("verdict") == "要問使用者" and "要問使用者" in body, body)
+        check("必修 0 條", w.state().get("must_fix") == 0, w.state())
+        check("移到沒驗到的項目", after(body, "沒驗到的項目", "空口那條"), body)
+        check("原因", after(body, "沒驗到的項目", "沒附證據"), body)
+
+    with case("SC-013 報告說第 9 行、原文其實在第 3 行 → 要修,位置寫 src/a.py:3"):
+        w = World()
+        body = w.posted(finding(line=9))
+        check("結論", w.state().get("verdict") == "要修" and "要修" in body, body)
+        check("必修 1 條", w.state().get("must_fix") == 1, w.state())
+        check("行號以腳本找到的為準", "src/a.py:3" in body and "src/a.py:9" not in body, body)
+
+    with case("SC-013 quote 只在 diff 減號行 → 要修,位置寫 src/a.py(已刪除的行)"):
+        w = World()
+        body = w.posted(finding(title="刪掉舊行為", line=None, quote=DELETED_LINE))
+        check("結論", w.state().get("verdict") == "要修", w.state())
+        check("必修 1 條", w.state().get("must_fix") == 1, w.state())
+        check("位置", "src/a.py(已刪除的行)" in body, body)
+
+    with case("SC-013 沒有 file 與 quote、sc 是 SC-001 → 要修,證據寫規格 SC-001"):
+        w = World()
+        body = w.posted(finding(title="規格要求沒做", file=None, line=None, quote=None, sc="SC-001"))
+        check("結論", w.state().get("verdict") == "要修", w.state())
+        check("必修 1 條", w.state().get("must_fix") == 1, w.state())
+        check("證據", "規格 SC-001" in body, body)
+
+    with case("SC-014 gh POST 回 HTTP 403 → exit 1 留言沒貼上,狀態 post_failed"):
+        w = World()
+        review_id = w.prepared()
+        w.set_gh(post="403")
+        code, out = w.post(report(review_id, finding()))
+        check("exit 1", code == 1, (code, out))
+        check("訊息", "留言沒貼上" in out, out)
+        check("狀態", w.state().get("state") == "post_failed", w.state())
+        check("原因", "HTTP 403" in str(w.state().get("reason")), w.state())
+
+    with case("SC-014 gh POST exit 0 但沒有 html_url → exit 1,原因是沒有留言網址"):
+        w = World()
+        review_id = w.prepared()
+        w.set_gh(post="no_url")
+        code, out = w.post(report(review_id, finding()))
+        check("exit 1", code == 1, (code, out))
+        check("訊息", "留言沒貼上" in out, out)
+        check("狀態", w.state().get("state") == "post_failed", w.state())
+        check("原因", "沒有留言網址" in str(w.state().get("reason")), w.state())
+
+    with case("SC-014 gh POST 逾時但再查得到標記 → exit 0,狀態 posted"):
+        w = World()
+        review_id = w.prepared()
+        w.set_gh(post="timeout")
+        code, out = w.post(report(review_id, finding()))
+        check("exit 0", code == 0, (code, out))
+        check("狀態", w.state().get("state") == "posted", w.state())
+        check("記到那則的網址", w.state().get("url") == PR_URL + "1" and PR_URL + "1" in out, out)
+        check("沒有重貼", len(w.gh()["comments"]) == 1, w.gh()["comments"])
+
+    with case("SC-014 貼之前查舊留言 HTTP 403、同指紋那則其實在 → exit 1 留言沒貼上,原因查不到舊留言,不重複貼"):
+        w = World()
+        review_id = w.prepared()
+        old = w.seed_comment(w.fingerprint(), "me")
+        w.set_gh(lookup="403")
+        code, out = w.post(report(review_id, finding()))
+        check("exit 1", code == 1, (code, out))
+        check("訊息", "留言沒貼上" in out, out)
+        check("狀態", w.state().get("state") == "post_failed", w.state())
+        check("原因", "查不到舊留言" in str(w.state().get("reason")), w.state())
+        check("沒有任何寫入", w.writes() == [] and [c["body"] for c in w.gh()["comments"]] == [old], w.writes())
+
+    with case("SC-015 stdin 不是 JSON → 報告讀不懂,report_invalid,沒貼留言"):
+        w = World()
+        w.prepared()
+        code, out = w.post("not json")
+        check("exit 1", code == 1, (code, out))
+        check("訊息", "報告讀不懂" in out, out)
+        check("狀態", w.state().get("state") == "report_invalid", w.state())
+        check("留言 0 則", len(w.gh()["comments"]) == 0 and w.writes() == [], w.writes())
+
+    with case("SC-015 報告沒有 unverified 欄位 → 缺 unverified,report_invalid,沒貼留言"):
+        w = World()
+        review_id = w.prepared()
+        code, out = w.post({"review_id": review_id, "review_ran": True, "findings": []})
+        check("exit 1", code == 1, (code, out))
+        check("訊息", "缺 unverified" in out, out)
+        check("狀態", w.state().get("state") == "report_invalid", w.state())
+        check("留言 0 則", len(w.gh()["comments"]) == 0 and w.writes() == [], w.writes())
+
+    with case("SC-015 severity 是 critical → 不認得的嚴重度,report_invalid,沒貼留言"):
+        w = World()
+        review_id = w.prepared()
+        code, out = w.post(report(review_id, finding("critical")))
+        check("exit 1", code == 1, (code, out))
+        check("訊息", "不認得的嚴重度" in out, out)
+        check("狀態", w.state().get("state") == "report_invalid", w.state())
+        check("留言 0 則", len(w.gh()["comments"]) == 0 and w.writes() == [], w.writes())
+
+    with case("SC-015 用上一次 prepare 的 review_id → review_id 對不上,report_invalid,沒貼留言"):
+        w = World()
+        old_id = w.prepared()
+        new_id = w.prepared()
+        check("每次 prepare 的 review_id 不同", old_id != new_id, (old_id, new_id))
+        code, out = w.post(report(old_id))
+        check("exit 1", code == 1, (code, out))
+        check("訊息", "review_id 對不上" in out, out)
+        check("狀態", w.state().get("state") == "report_invalid", w.state())
+        check("留言 0 則", len(w.gh()["comments"]) == 0 and w.writes() == [], w.writes())
+
+    with case("SC-015 prepare 之後產品碼又改了 → 要求重跑 prepare,report_invalid,沒貼留言"):
+        w = World()
+        review_id = w.prepared()
+        write(w.root, "src/a.py", HEAD_CODE + "# changed\n")
+        commit(w.root, "more")
+        w.set_gh(head=git(w.root, "rev-parse", "HEAD"))
+        code, out = w.post(report(review_id))
+        check("exit 1", code == 1, (code, out))
+        check("訊息", "重跑 prepare" in out, out)
+        check("狀態", w.state().get("state") == "report_invalid", w.state())
+        check("留言 0 則", len(w.gh()["comments"]) == 0 and w.writes() == [], w.writes())
+
+    with case("SC-015 報告沒有 review_ran 欄位 → 缺 review_ran,report_invalid,沒貼留言"):
+        w = World()
+        review_id = w.prepared()
+        code, out = w.post({"review_id": review_id, "findings": [], "unverified": []})
+        check("exit 1", code == 1, (code, out))
+        check("訊息", "缺 review_ran" in out, out)
+        check("狀態", w.state().get("state") == "report_invalid", w.state())
+        check("留言 0 則", len(w.gh()["comments"]) == 0 and w.writes() == [], w.writes())
+
+    with case("SC-015 review_ran 是字串 false → 缺 review_ran 或型別不對,report_invalid,沒貼留言"):
+        w = World()
+        review_id = w.prepared()
+        code, out = w.post({**report(review_id), "review_ran": "false"})
+        check("exit 1", code == 1, (code, out))
+        check("訊息", "缺 review_ran 或型別不對" in out, out)
+        check("狀態", w.state().get("state") == "report_invalid", w.state())
+        check("留言 0 則", len(w.gh()["comments"]) == 0 and w.writes() == [], w.writes())
+
+    # 假 gh 不認得 issues/8,舊行為也會 exit 1;要靠訊息與寫入呼叫分辨是不是因為編號不同而拒收
+    with case("SC-015 prepare PR 7、post 給 PR 8 → 說 prepare 的是 PR #7,report_invalid,沒有任何寫入"):
+        w = World()
+        review_id = w.prepared()
+        code, out = w.post(report(review_id, finding()), pr="8")
+        check("exit 1", code == 1, (code, out))
+        check("訊息", "prepare 的是 PR #7" in out, out)
+        check("狀態", w.state().get("state") == "report_invalid", w.state())
+        check("留言 0 則", len(w.gh()["comments"]) == 0 and w.writes() == [], w.writes())
+
+    with case("SC-015 post 給 PR 8 被拒收後、同一份報告改給 PR 7 → posted,留言 1 則"):
+        w = World()
+        review_id = w.prepared()
+        same = report(review_id, finding())
+        code, out = w.post(same, pr="8")
+        check("前置:PR 8 因編號不同被拒收", code == 1 and "prepare 的是 PR #7" in out, (code, out))
+        code, out = w.post(same, pr="7")
+        check("exit 0", code == 0, (code, out))
+        check("狀態", w.state().get("state") == "posted", w.state())
+        check("留言 1 則", len(w.gh()["comments"]) == 1, w.gh()["comments"])
+
+    with case("SC-016 自己貼過同指紋的留言 → 更新那則 1 次,新貼 0 則"):
+        w = World()
+        old = w.seed_comment(w.fingerprint(), "me")
+        body = w.posted()
+        posts = [c for c in w.writes() if c[0] == "POST"]
+        patches = [c for c in w.writes() if c[0] == "PATCH"]
+        check("新貼 0", len(posts) == 0, w.writes())
+        check("更新 1", len(patches) == 1 and patches[0][1].endswith("issues/comments/1"), w.writes())
+        check("內文換成這次的", len(w.gh()["comments"]) == 1 and body != old and "可合併" in body, body)
+
+    with case("SC-016 自己貼過較舊指紋的留言 → 新貼 1 則,更新 0,舊的保留"):
+        w = World()
+        old = w.seed_comment("diff:" + "0" * 64, "me")
+        w.posted()
+        posts = [c for c in w.writes() if c[0] == "POST"]
+        patches = [c for c in w.writes() if c[0] == "PATCH"]
+        check("新貼 1", len(posts) == 1 and len(w.gh()["comments"]) == 2, w.writes())
+        check("更新 0", len(patches) == 0 and w.gh()["comments"][0]["body"] == old, w.writes())
+
+    with case("SC-016 別人的留言帶同指紋標記 → 新貼 1 則,更新 0"):
+        w = World()
+        old = w.seed_comment(w.fingerprint(), "someone-else")
+        w.posted()
+        posts = [c for c in w.writes() if c[0] == "POST"]
+        patches = [c for c in w.writes() if c[0] == "PATCH"]
+        check("新貼 1", len(posts) == 1 and len(w.gh()["comments"]) == 2, w.writes())
+        check("更新 0", len(patches) == 0 and w.gh()["comments"][0]["body"] == old, w.writes())
+
+    with case("SC-017 標題含 @someone、#12、未閉合的 HTML 註解 → 0 提及、0 issue 連結、只剩 1 個標記"):
+        w = World()
+        body = w.posted(finding(title="@someone 見 #12 <!-- x"))
+        # GitHub 不在 code span 裡做提及與連結;反斜線跳脫擋不住,所以不算數
+        prose = re.sub(r"`[^`\n]*`", "", body)
+        mentions = re.findall(r"(?<!\w)@(?=[A-Za-z0-9])", prose)
+        links = re.findall(r"(?<![&\w])#(?=\d)", prose)
+        check("mentions 0", len(mentions) == 0, body)
+        check("issue_links 0", len(links) == 0, body)
+        check("HTML 註解只有隱藏標記 1 個",
+              body.count("<!--") == 1 and f"<!-- prove-it:pr-review {w.state().get('fingerprint')} -->" in body, body)
+        check("標題文字還在", "someone" in body and "12" in body, body)
+
+    with case("SC-017 內容 70000 字 → 留言不超過 65536 字並註明內容過長已截斷"):
+        w = World()
+        body = w.posted(unverified=["長" * 70000])
+        check("body_max", len(body) <= 65536, len(body))
+        check("註明", "內容過長已截斷" in body, body[-300:])
+        check("截斷後標記還在", f"<!-- prove-it:pr-review {w.state().get('fingerprint')} -->" in body, body[:300])
+
+
+# ---------------------------------------------------------------- REQ-003
+
+def req_003() -> None:
+    with case("SC-020 posted、必修 2、另 1 條證據對不上 → S13 帶必修 2 條與留言網址"):
+        w = World()
+        w.posted(finding(title="甲"), finding(title="乙"), finding(title="丙", quote="不存在的原文"))
+        calls = len(w.gh()["calls"])
+        code, out, status = w.set_s13()
+        label = str(status.get("label"))
+        check("exit 0", code == 0, out)
+        check("blocked_on human", status.get("blocked_on") == "human", status)
+        check("原本文字在前", label.startswith("等你按 merge") and label in out, (label, out))
+        check("必修條數", "必修 2 條" in label, label)
+        check("對不上的另外講", "另有 1 條必修主張證據對不上" in label, label)
+        check("留言網址", "https://example.test/pull/7#c1" in label, label)
+        check("不叫 gh", len(w.gh()["calls"]) == calls, w.gh()["calls"])
+
+    with case("SC-020 從主 checkout 對 linked worktree 的規格下 S13、posted 必修 0 → 帶必修 0 條"):
+        w = World()
+        main_checkout = w.root
+        git(main_checkout, "checkout", "-q", "main")
+        linked = w.base / "wt"
+        git(main_checkout, "worktree", "add", "-q", str(linked), "feat/demo")
+        w.root, w.cwd = linked, main_checkout
+        w.posted()
+        code, out, status = w.set_s13()
+        label = str(status.get("label"))
+        check("exit 0", code == 0, out)
+        check("blocked_on human", status.get("blocked_on") == "human", status)
+        check("必修 0 條且沒有警告", "必修 0 條" in label and "⚠" not in label and label in out, (label, out))
+
+    with case("SC-020 posted、必修 0、review_ran false → S13 標 ⚠ PR review 沒做完,帶原因、必修 0 條、留言網址"):
+        w = World()
+        w.posted(review_ran=False)
+        code, out, status = w.set_s13()
+        label = str(status.get("label"))
+        check("exit 0", code == 0, out)
+        check("blocked_on human", status.get("blocked_on") == "human", status)
+        check("警告", "⚠ PR review 沒做完" in label and label in out, (label, out))
+        check("原因", "/code-review 沒跑起來" in label, label)
+        check("必修條數", "必修 0 條" in label, label)
+        check("留言網址", "https://example.test/pull/7#c1" in label, label)
+
+    with case("SC-021 沒有 review 狀態 → S13 標 ⚠ 沒跑 PR review"):
+        w = World()
+        code, out, status = w.set_s13()
+        label = str(status.get("label"))
+        check("exit 0", code == 0, out)
+        check("警告", "⚠ 沒跑 PR review" in label and label in out, (label, out))
+
+    with case("SC-021 posted 之後產品碼又改了 → ⚠ review 審的是舊版,仍帶必修 1 條"):
+        w = World()
+        w.posted(finding())
+        write(w.root, "src/a.py", HEAD_CODE + "# changed\n")
+        commit(w.root, "more")
+        code, out, status = w.set_s13()
+        label = str(status.get("label"))
+        check("exit 0", code == 0, out)
+        check("舊版警告", "⚠ review 審的是舊版" in label and label in out, (label, out))
+        check("條數照帶", "必修 1 條" in label, label)
+
+    with case("SC-021 posted 之後併了 origin/main 的不相干 commit → 不算舊版"):
+        w = World()
+        w.posted(finding())
+        git(w.root, "checkout", "-q", "main")
+        write(w.root, "other.txt", "unrelated\n")
+        commit(w.root, "unrelated")
+        git(w.root, "push", "-q", "origin", "main")
+        git(w.root, "checkout", "-q", "feat/demo")
+        git(w.root, "fetch", "-q", "origin", "main")
+        git(w.root, "merge", "-q", "--no-ff", "--no-edit", "origin/main")
+        check("真的併進來了", (w.root / "other.txt").exists())
+        code, out, status = w.set_s13()
+        label = str(status.get("label"))
+        check("exit 0", code == 0, out)
+        check("沒有舊版", "舊版" not in label and "必修 1 條" in label, label)
+
+    with case("SC-021 posted 之後只改 specs/policy.yaml → 不算舊版"):
+        w = World()
+        w.posted(finding())
+        write(w.root, "specs/policy.yaml", "policies: [P-1]\n")
+        commit(w.root, "policy")
+        code, out, status = w.set_s13()
+        label = str(status.get("label"))
+        check("exit 0", code == 0, out)
+        check("沒有舊版", "舊版" not in label and "必修 1 條" in label, label)
+
+    with case("SC-021 沒有 review 狀態、站是 S9 → 文字照舊只有驗證關"):
+        w = World()
+        code, out, status = w.set_s13("S9", "驗證關")
+        check("exit 0", code == 0, out)
+        check("不附加任何東西", status.get("label") == "驗證關" and out.strip() == "demo: S9 驗證關", (status, out))
+
+    with case("SC-022 post_failed HTTP 403、必修 2 → ⚠ review 留言沒貼上,帶原因與必修 2 條"):
+        w = World()
+        review_id = w.prepared()
+        w.set_gh(post="403")
+        w.post(report(review_id, finding(title="甲"), finding(title="乙")))
+        check("前置狀態", w.state().get("state") == "post_failed", w.state())
+        code, out, status = w.set_s13()
+        label = str(status.get("label"))
+        check("exit 0", code == 0, out)
+        check("警告", "⚠ review 留言沒貼上" in label and label in out, (label, out))
+        check("原因", "HTTP 403" in label, label)
+        check("條數", "必修 2 條" in label, label)
+
+    with case("SC-022 post_failed HTTP 403、review_ran false → S13 標留言沒貼上,也帶 /code-review 沒跑起來"):
+        w = World()
+        review_id = w.prepared()
+        w.set_gh(post="403")
+        w.post(report(review_id, review_ran=False))
+        check("前置狀態", w.state().get("state") == "post_failed", w.state())
+        code, out, status = w.set_s13()
+        label = str(status.get("label"))
+        check("exit 0", code == 0, out)
+        check("警告", "⚠ review 留言沒貼上" in label and label in out, (label, out))
+        check("也講沒跑起來", "/code-review 沒跑起來" in label, label)
+
+    with case("SC-022 只跑了 prepare(prepared)→ ⚠ PR review 沒做完"):
+        w = World()
+        w.prepared()
+        code, out, status = w.set_s13()
+        label = str(status.get("label"))
+        check("exit 0", code == 0, out)
+        check("警告", "⚠ PR review 沒做完" in label and label in out, (label, out))
+
+    with case("SC-022 prepare_failed 讀不到 PR → ⚠ PR review 沒做完並帶讀不到 PR"):
+        w = World()
+        w.set_gh(pulls="403")
+        w.prepare()
+        code, out, status = w.set_s13()
+        label = str(status.get("label"))
+        check("exit 0", code == 0, out)
+        check("警告", "⚠ PR review 沒做完" in label and label in out, (label, out))
+        check("原因", "讀不到 PR" in label, label)
+
+    with case("SC-022 report_invalid 報告讀不懂 → ⚠ PR review 沒做完並帶報告讀不懂"):
+        w = World()
+        w.prepared()
+        w.post("not json")
+        code, out, status = w.set_s13()
+        label = str(status.get("label"))
+        check("exit 0", code == 0, out)
+        check("警告", "⚠ PR review 沒做完" in label and label in out, (label, out))
+        check("原因", "報告讀不懂" in label, label)
+
+
+# ---------------------------------------------------------------- REQ-004
+
+DASHBOARD = {
+    "name": "demo", "branch": "feat/demo", "scale": "2 個檔 · +10 -3",
+    "gates": [{"id": "G0", "what": "規格沒被改", "ok": True, "note": "指紋一致"},
+              {"id": "G7", "what": "可達性", "ok": False, "note": "1 個符號沒人呼叫"}],
+    "attention": [
+        {"tag": "待決", "title": "F-1 空清單", "body": "要防嗎?", "decision": True},
+        {"tag": "預設接受", "title": "F-2 超長輸入", "body": "接受風險"},
+        {"tag": "常設決策", "title": "F-3 逾時", "body": "依 P-1"},
+        {"tag": "發版時驗", "title": "SC-009 推播", "body": "實機驗"},
+        {"tag": "提醒", "title": "G9 未派", "body": "條件不符"},
+    ],
+    "screenshots": ["shots/a.png"],
+}
+FINDINGS = {"summary": {"proposed": 4, "void": 1, "confirmed": 3}}
+EXPECTED_COMMENT = """\
+## ⏸ 需要你決定
+- **F-1 空清單** —— 要防嗎?
+
+### 合併即代表同意(預設接受風險,可推翻)
+- **F-2 超長輸入** —— 接受風險
+
+### 依常設決策處理(specs/policy.yaml,可推翻)
+- **F-3 逾時** —— 依 P-1
+
+### 發版前要人工驗(已記進 specs/_release_checklist.md)
+- **SC-009 推播** —— 實機驗
+
+**demo** · `feat/demo` · 2 個檔 · +10 -3
+
+| 關卡 | | 結果 |
+|---|---|---|
+| G0 | 規格沒被改 | ✓ 指紋一致 |
+| G7 | 可達性 | ✘ 1 個符號沒人呼叫 |
+
+審查活動量:提出 4 → 作廢 1 → 證實 3
+
+<details><summary>其他注意事項</summary>
+
+- **提醒** G9 未派 —— 條件不符
+
+</details>
+
+畫面證據:shots/a.png
+"""
+
+
+def req_004() -> None:
+    with case("SC-030 SKILL.md 依序 S12、S12½、S13,S12½ 內依序 dispatch、prepare、post,接著 runs --set"):
+        doc = (REPO / "skills/workflow-orchestrator/SKILL.md").read_text()
+        stages = re.findall(r"^### (S[^\s]+)", doc, re.M)
+        order = stages[stages.index("S12"):][:3] if "S12" in stages else []
+        check("階段順序", order == ["S12", "S12½", "S13"], order)
+        code_blocks = "\n".join(re.findall(r"```[a-z]*\n(.*?)```", section(doc, "S12½"), re.S))
+        found = re.search(r"dispatch\b[^\n]*S12½.*?pr-review prepare.*?pr-review post", code_blocks, re.S)
+        check("指令依序:dispatch、pr-review prepare、pr-review post", found is not None, code_blocks)
+        check("S12½ 的下一節用 runs --set",
+              order == ["S12", "S12½", "S13"] and "runs --set" in section(doc, "S13"), order)
+
+    with case("SC-031 固定的 dashboard.json → pr-comment 輸出與改動前逐字相同,不提 PR review"):
+        w = World()
+        write(w.root, "specs/demo/evidence/dashboard.json", json.dumps(DASHBOARD, ensure_ascii=False))
+        write(w.root, "specs/demo/evidence/findings.json", json.dumps(FINDINGS, ensure_ascii=False))
+        code, out = run([str(GATES / "pr-comment"), w.spec], w.root, w.env)
+        check("exit 0", code == 0, out)
+        check("與改動前逐字相同", out == EXPECTED_COMMENT, out)
+        check("mentions_pr_review false", "pr-review" not in out and "PR review" not in out, out)
+
+
+def main() -> int:
+    global TMP
+    # 使用者的 git 設定(簽章、hook)不能影響樣本 repo
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", PYTHONDONTWRITEBYTECODE="1",
+                      GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t",
+                      GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+    with tempfile.TemporaryDirectory() as td:
+        TMP = pathlib.Path(td).resolve()
+        for group in (req_001, req_002, req_003, req_004):
+            group()
+    for name, failures in CASES:
+        print(f"{'✘' if failures else '✓'} {name}")
+        for line in failures[:4]:
+            print(f"    {line}".replace("\n", "\\n"))
+    failed = sum(bool(f) for _, f in CASES)
+    print(f"\n{len(CASES) - failed}/{len(CASES)} 過,{failed} 失敗")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

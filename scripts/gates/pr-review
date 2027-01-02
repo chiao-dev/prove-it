@@ -1,0 +1,370 @@
+#!/usr/bin/env python3
+"""pr-review — S12½:讓全新 context 的子代理只拿到 diff 和規格審 PR,結果留言在 PR 上。不擋 merge。
+
+  pr-review prepare <spec.yaml> --pr <N>   準備 pr.diff 與 spec.yaml,印出派遣文字(原樣貼給 pr-reviewer)
+  pr-review post <spec.yaml> --pr <N>      子代理回的 JSON 從 stdin 餵進來:核對證據、算結論、貼留言
+
+素材與狀態放 git 目錄的 pr-review/<卡名>/。退出碼: 0 成功 / 1 失敗(狀態檔記原因) / 2 用法錯
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import pathlib
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).parent))
+import _pr_review  # noqa: E402
+from _common import scenario_ids  # noqa: E402
+from _state import EXCLUDED  # noqa: E402
+
+GH_TIMEOUT = 30
+FETCH_TIMEOUT = 60
+BODY_MAX = 65536   # GitHub 留言上限
+SEVERITIES = {"must_fix": "必修", "ask_user": "要問使用者", "suggestion": "建議"}
+
+
+class Failed(Exception):
+    pass
+
+
+def gh(root: pathlib.Path, *args: str, payload: dict | None = None):
+    """gh api 的 JSON 回應;失敗(含沒安裝、逾時)一律 Failed。"""
+    try:
+        proc = subprocess.run(["gh", "api", *args], cwd=root, capture_output=True, text=True, errors="replace",
+                              input=None if payload is None else json.dumps(payload), timeout=GH_TIMEOUT)
+    except subprocess.TimeoutExpired as exc:
+        raise Failed(f"gh {GH_TIMEOUT} 秒沒回應") from exc
+    except OSError as exc:
+        raise Failed(f"叫不到 gh:{exc}") from exc
+    if proc.returncode != 0:
+        raise Failed(" ".join(proc.stderr.split())[:200] or f"gh exit {proc.returncode}")
+    try:
+        return json.loads(proc.stdout)
+    except ValueError as exc:
+        raise Failed("gh 回的不是 JSON") from exc
+
+
+# ---------------------------------------------------------------- prepare
+
+def build_inputs(root: pathlib.Path, spec_path: pathlib.Path, pr: str, inputs: pathlib.Path) -> tuple[str, str]:
+    """寫出 pr.diff 與 spec.yaml,回傳 (HEAD sha, 指紋)。"""
+    try:
+        info = gh(root, f"repos/{{owner}}/{{repo}}/pulls/{pr}")
+        pr_state, pr_head, base = info["state"], info["head"]["sha"], info["base"]["ref"]
+    except (Failed, KeyError, TypeError) as exc:
+        raise Failed(f"讀不到 PR #{pr}:{exc}") from exc
+    if pr_state != "open":
+        raise Failed(f"PR 已經關閉(#{pr} 是 {pr_state})")
+    head = _pr_review.git_text(root, "rev-parse", "HEAD")
+    if head != pr_head:
+        raise Failed(f"本機與 PR 的 head 不同(本機 {head[:7]}、PR {str(pr_head)[:7]})—— 先推上去或拉下來")
+    # 過期的 base 會讓 diff 混進別人的改動,抓不到就停
+    try:
+        _pr_review.git_text(root, "fetch", "-q", "origin", f"+refs/heads/{base}:refs/remotes/origin/{base}",
+                            timeout=FETCH_TIMEOUT)
+    except RuntimeError as exc:
+        raise Failed(f"抓不到 base {base}:{exc}") from exc
+    merge_base = _pr_review.git_text(root, "merge-base", "HEAD", f"origin/{base}")
+    diff = _pr_review.git_text(root, "-c", "core.quotePath=false", "diff", "--no-color", "--no-ext-diff",
+                               "--no-textconv", "-M", "--src-prefix=a/", "--dst-prefix=b/", merge_base, head,
+                               "--", ".", *[f":(exclude){p}" for p in EXCLUDED])
+    if not diff:
+        raise Failed("diff 是空的 —— 扣掉證據與紀錄檔之後,這個 PR 沒有可審的改動")
+    spec_rel = spec_path.relative_to(root).as_posix()
+    spec_text = _pr_review.git_text(root, "show", f"HEAD:{spec_rel}")
+    mark = _pr_review.fingerprint(root)
+    inputs.mkdir(parents=True)
+    (inputs / "pr.diff").write_text(diff + "\n")
+    (inputs / "spec.yaml").write_text(spec_text + "\n")
+    return head, mark
+
+
+def dispatch_text(inputs: pathlib.Path, review_id: str) -> str:
+    diff, spec = inputs / "pr.diff", inputs / "spec.yaml"
+    # 力度與 --max-findings 都釘死:沒寫的話 /code-review 會沿用上次輸入的,審查強度會飄
+    return f"""只讀這兩個檔:
+- diff:{diff}
+- 規格:{spec}
+
+用 Skill 工具跑 code-review,args 照抄這一行:
+medium --max-findings default {diff}(對照規格 {spec})
+
+review_id:{review_id}
+
+照你的定義分級,最後只輸出那份 JSON。"""
+
+
+def prepare(root: pathlib.Path, path: pathlib.Path, spec_path: pathlib.Path, pr: str) -> int:
+    # 一開始就覆寫:中途死掉時 S13 不能看到上一輪的結果
+    _pr_review.save(path, "prepare_failed", reason="prepare 沒跑完")
+    inputs = path.parent / "input"
+    shutil.rmtree(inputs, ignore_errors=True)
+    try:
+        head, mark = build_inputs(root, spec_path, pr, inputs)
+    except (Failed, RuntimeError, OSError, ValueError) as exc:
+        _pr_review.save(path, "prepare_failed", reason=str(exc))
+        print(f"✘ {exc}")
+        return 1
+    review_id = secrets.token_hex(8)
+    _pr_review.save(path, "prepared", review_id=review_id, fingerprint=mark, head=head, pr=pr)
+    print(dispatch_text(inputs, review_id))
+    return 0
+
+
+# ---------------------------------------------------------------- 報告與證據
+
+def parse_report(text: str) -> dict:
+    try:
+        report = json.loads(text)
+    except ValueError as exc:
+        raise Failed(f"報告讀不懂:不是 JSON({exc})") from exc
+    if not isinstance(report, dict):
+        raise Failed("報告讀不懂:最外層要是物件")
+    for key, kind in (("review_id", str), ("review_ran", bool), ("findings", list), ("unverified", list)):
+        if not isinstance(report.get(key), kind):
+            raise Failed(f"報告讀不懂:缺 {key} 或型別不對")
+    if not all(isinstance(u, str) for u in report["unverified"]):
+        raise Failed("報告讀不懂:unverified 要是字串 list")
+    for item in report["findings"]:
+        if not isinstance(item, dict) or not isinstance(item.get("title"), str):
+            raise Failed("報告讀不懂:每條 finding 要是帶 title 的物件")
+        if not isinstance(item.get("severity"), str) or item["severity"] not in SEVERITIES:
+            raise Failed(f"不認得的嚴重度 {item.get('severity')!r}")
+        if any(item.get(k) is not None and not isinstance(item[k], str) for k in ("file", "quote", "sc")):
+            raise Failed("報告讀不懂:file、quote、sc 要是字串或 null")
+    return report
+
+
+def removed_lines(diff: str) -> dict[str, list[str]]:
+    """diff 裡每個檔被刪掉的行;改名的檔新舊路徑都查得到。"""
+    found: dict[str, list[str]] = {}
+    names: set[str] = set()
+    in_hunk = False
+    for line in diff.split("\n"):
+        if line.startswith("diff --git "):
+            names, in_hunk = set(), False
+        elif line.startswith("@@"):
+            in_hunk = True
+        elif not in_hunk and line.startswith(("--- a/", "+++ b/")):
+            names.add(line[6:].rstrip("\t"))
+        elif in_hunk and line.startswith("-"):
+            for name in names:
+                found.setdefault(name, []).append(line[1:].rstrip("\r"))
+    return found
+
+
+def matches(lines: list[str], quote: str) -> list[int]:
+    """quote 在哪幾行(1 起算):先比整行,沒有才去掉前後空白比。"""
+    exact = [n for n, line in enumerate(lines, 1) if line == quote]
+    return exact or [n for n, line in enumerate(lines, 1) if line.strip() == quote.strip()]
+
+
+def locate_evidence(root: pathlib.Path, item: dict, removed: dict, scenarios: set) -> tuple[str | None, str]:
+    """(證據位置, 對不上的原因)。行號以腳本找到的為準:/code-review 吃 diff 檔時常寫錯。"""
+    quote, sc = (item.get("quote") or "").rstrip("\r\n"), item.get("sc")
+    if not quote.strip():
+        if sc in scenarios:
+            return f"規格 {sc}", ""
+        return None, f"規格裡沒有 {sc}" if sc else "沒附證據"
+    name = item.get("file")
+    if not name:
+        return None, "沒附證據"
+    pure = pathlib.PurePosixPath(name)
+    if pure.is_absolute() or ".." in pure.parts:
+        return None, "原文對不上(file 不是 repo 相對路徑)"
+    name = str(pure)
+    try:
+        text = _pr_review.git_text(root, "cat-file", "blob", f"HEAD:{name}")
+    except (RuntimeError, ValueError):
+        text = ""   # HEAD 沒有這個檔(整檔刪掉):只剩減號行可對
+    hits = matches([line.rstrip("\r") for line in text.split("\n")], quote)
+    if len(hits) > 1:
+        hits = [n for n in hits if n == item.get("line")]
+        return (f"{name}:{hits[0]}", "") if hits else (None, "原文對不上(多處相同,行號指不出是哪一行)")
+    if hits:
+        return f"{name}:{hits[0]}", ""
+    if matches(removed.get(name, []), quote):
+        return f"{name}(已刪除的行)", ""
+    return None, "原文對不上"
+
+
+# ---------------------------------------------------------------- 留言
+
+def prose(text: str) -> str:
+    """一般文字:不能提及人、不能連到 issue、不能開 HTML 註解。反斜線擋不住提及,所以插零寬空格。"""
+    text = " ".join(text.split()).replace("&", "&amp;").replace("<", "&lt;")
+    text = text.replace("@", "@\u200b").replace("#", "#\u200b")
+    return text.replace("`", "&#96;")
+
+
+def code(text: str) -> str:
+    """code span:分隔的反引號要比內文最長的那串多一個。"""
+    text = text.replace("\r", " ").replace("\n", " ")
+    fence = "`" * (max(map(len, re.findall("`+", text)), default=0) + 1)
+    pad = " " if text.startswith("`") or text.endswith("`") else ""
+    return f"{fence}{pad}{text}{pad}{fence}"
+
+
+def marker(mark: str) -> str:
+    return f"<!-- prove-it:pr-review {mark} -->"
+
+
+def render(mark: str, head: str, verdict: str, shown: list, lost: list, unverified: list[str],
+           review_ran: bool) -> str:
+    must = sum(item["severity"] == "must_fix" for item, _ in shown)
+    top = f"{marker(mark)}\n## PR review:{verdict}(必修 {must} 條)\n"
+    lines = ["", "### 問題", ""]
+    order = list(SEVERITIES)
+    for n, (item, where) in enumerate(sorted(shown, key=lambda s: order.index(s[0]["severity"])), 1):
+        lines.append(f"{n}. **{SEVERITIES[item['severity']]}** {prose(item['title'])}")
+        lines.append(f"   - 證據:{code(where)}")
+        if (item.get("quote") or "").strip():
+            lines.append(f"   - 原文:{code(item['quote'].strip())}")
+    if not shown:
+        # 沒跑起來就沒有資格說「沒有發現問題」
+        empty = "沒有發現問題。" if review_ran else "沒有可列的問題(見下方)。"
+        lines.append("沒有證據核對得上的問題(見下方)。" if lost else empty)
+    lines += ["", "### 沒驗到的項目", "", "- 沒有實跑測試",
+              "- 周邊程式碼只看了 /code-review 自己去讀的部分,跨檔影響不保證看全"]
+    if not review_ran:
+        lines.append("- /code-review 沒跑起來,這次沒有它的審查結果")
+    lines += [f"- {SEVERITIES[item['severity']]}主張「{prose(item['title'])}」:{prose(why)}" for item, why in lost]
+    lines += [f"- {prose(u)}" for u in unverified]
+    middle = "\n".join(lines) + "\n"
+    footer = f"\n以上是審查員主張,未實跑重現。審查的 commit:`{head[:7]}`\n"
+    if len(top + middle + footer) > BODY_MAX:
+        note = "\n\n……內容過長已截斷\n"
+        middle = middle[:BODY_MAX - len(top + note + footer)]
+        # 切在 code span 中間會讓裡面的 @ 變回一般文字,那一行整行不要
+        whole, _, last = middle.rpartition("\n")
+        middle = (whole if "`" in last else middle) + note
+    return (top + middle + footer).encode("utf-8", "replace").decode("utf-8")
+
+
+def find_own(root: pathlib.Path, pr: str, mark: str) -> dict | None:
+    """自己帳號貼過、同一個指紋的留言;沒有回 None,查不到丟 Failed。別人貼的標記不算。"""
+    try:
+        login = gh(root, "user")["login"]
+        page = 1
+        while True:
+            items = gh(root, f"repos/{{owner}}/{{repo}}/issues/{pr}/comments?per_page=100&page={page}")
+            if not isinstance(items, list):
+                raise Failed("gh 回應格式不對")
+            for item in items:
+                # 帳號刪掉的留言 user 是 null:不是自己的,不能讓整個查詢失敗
+                if item["user"] and item["user"]["login"] == login and str(item.get("body") or "").startswith(marker(mark)):
+                    return item
+            if len(items) < 100:
+                return None
+            page += 1
+    except (KeyError, TypeError) as exc:
+        raise Failed("gh 回應格式不對") from exc
+
+
+def publish(root: pathlib.Path, pr: str, mark: str, body: str) -> str:
+    """貼出去(同指紋就更新),回傳留言網址。"""
+    # 不知道有沒有貼過就不貼,照貼會重複
+    try:
+        old = find_own(root, pr, mark)
+    except Failed as exc:
+        raise Failed(f"查不到舊留言:{exc}") from exc
+    method, endpoint = (("PATCH", f"repos/{{owner}}/{{repo}}/issues/comments/{old['id']}") if old
+                        else ("POST", f"repos/{{owner}}/{{repo}}/issues/{pr}/comments"))
+    try:
+        answer = gh(root, "-X", method, endpoint, "--input", "-", payload={"body": body})
+        if isinstance(answer, dict) and answer.get("html_url"):
+            return answer["html_url"]
+        reason = "回應裡沒有留言網址"
+    except Failed as exc:
+        reason = str(exc)
+    # 逾時但其實貼上了的不能報成沒貼上;內文要一致,更新失敗時舊的那則不算
+    try:
+        found = find_own(root, pr, mark)
+    except Failed:
+        found = None   # 補查也失敗:回報原本的貼文原因
+    if found and str(found.get("body")).replace("\r\n", "\n") == body and found.get("html_url"):
+        return found["html_url"]
+    raise Failed(reason)
+
+
+def post(root: pathlib.Path, path: pathlib.Path, pr: str, text: str) -> int:
+    try:
+        state = _pr_review.load(path)
+    except (ValueError, OSError) as exc:
+        print(f"✘ 狀態檔讀不懂:{exc} —— 重跑 prepare")
+        return 1
+    if not state.get("review_id"):
+        print("✘ 沒有準備好的審查素材 —— 重跑 prepare")
+        return 1
+    keep = {key: state.get(key) for key in ("review_id", "fingerprint", "head", "pr")}
+    try:
+        report = parse_report(text)
+        if report["review_id"] != keep["review_id"]:
+            raise Failed("review_id 對不上 —— 這份報告不是這次 prepare 的")
+        if keep["pr"] is None:
+            raise Failed("狀態檔沒記 prepare 的 PR 編號 —— 重跑 prepare")
+        if keep["pr"] != pr:
+            raise Failed(f"prepare 的是 PR #{keep['pr']},不是 #{pr} —— 用正確的編號 post,或重跑 prepare")
+        if _pr_review.fingerprint(root) != keep["fingerprint"]:
+            raise Failed("prepare 之後本卡的改動變了 —— 重跑 prepare 再審")
+        inputs = path.parent / "input"
+        removed = removed_lines((inputs / "pr.diff").read_text())
+        import yaml
+        scenarios = scenario_ids(yaml.safe_load((inputs / "spec.yaml").read_text()) or {})
+    except Exception as exc:  # noqa: BLE001 —— 任何讀不下去的情況都要留下狀態給 S13
+        _pr_review.save(path, "report_invalid", reason=str(exc), **keep)
+        print(f"✘ {exc}")
+        return 1
+
+    shown, lost = [], []
+    for item in report["findings"]:
+        where, why = locate_evidence(root, item, removed, scenarios)
+        if where:
+            shown.append((item, where))
+        else:
+            lost.append((item, why))
+    must = sum(item["severity"] == "must_fix" for item, _ in shown)
+    lost_must = sum(item["severity"] == "must_fix" for item, _ in lost)
+    asking = any(item["severity"] == "ask_user" for item in report["findings"])
+    ran = report["review_ran"]
+    verdict = "要修" if must else "要問使用者" if asking or lost_must or not ran else "可合併"
+    body = render(keep["fingerprint"], keep["head"], verdict, shown, lost, report["unverified"], ran)
+    result = {**keep, "must_fix": must, "unverified_must_fix": lost_must, "verdict": verdict, "review_ran": ran}
+    try:
+        url = publish(root, pr, keep["fingerprint"], body)
+    except Failed as exc:
+        _pr_review.save(path, "post_failed", reason=str(exc), **result)
+        print(f"✘ 留言沒貼上:{exc}")
+        return 1
+    _pr_review.save(path, "posted", url=url, **result)
+    print(f"{verdict}(必修 {must} 條):{url}")
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) != 4 or argv[0] not in ("prepare", "post") or argv[2] != "--pr" or not argv[3].isdigit():
+        print(__doc__)
+        return 2
+    command, spec_path, pr = argv[0], pathlib.Path(argv[1]).resolve(), argv[3]
+    if not spec_path.is_file():
+        print(f"✘ 找不到規格 {spec_path}")
+        return 2
+    try:
+        root, path = _pr_review.locate(spec_path)
+        if command == "prepare":
+            return prepare(root, path, spec_path, pr)
+        return post(root, path, pr, sys.stdin.buffer.read().decode("utf-8", "replace"))
+    except (RuntimeError, OSError) as exc:
+        print(f"✘ pr-review {command} 失敗:{exc}")
+        return 1
+
+
+if __name__ == "__main__":
+    os.environ["GIT_TERMINAL_PROMPT"] = "0"   # 沒有人在終端前面回答密碼
+    sys.exit(main(sys.argv[1:]))

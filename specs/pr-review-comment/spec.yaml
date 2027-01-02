@@ -1,0 +1,353 @@
+meta:
+  name: pr-review-comment
+  ticket: null
+  capability: pr-review
+  change_type: ADDED
+  draft_version: 4
+  risk_flags:
+    permissions: false
+    privacy: false
+    payments: false
+    irreversible_data: false
+    critical_security: false
+    core_entrypoint: false
+
+why: |
+  開 PR 之後,PR 上只有 pipeline 自己產的證據表,沒有獨立的 review 留言。
+  需求由 chiao 在 2026-12-31 決定:CI 之後、等 merge 之前,由全新 context 的子代理
+  跑 Claude Code 內建的 /code-review,結果留言在 PR 上。只提供結論,不擋 merge。
+
+what:
+  changes:
+    - S12(CI)之後、S13(等 merge)之前多一站 S12½ PR review;ci none 的專案也跑
+    - PR 上多一則繁體中文留言:結論、逐條問題(嚴重度 + 證據)、沒驗到的項目
+    - S13 的狀態與回報帶出必修幾條、留言網址;沒跑、沒貼上、審的是舊版都明講
+  non_goals:
+    - 不改 pr-comment 與 dashboard 的現有行為(證據表照舊寫進 PR 描述)
+    - 不重跑 G9 / G10
+    - 不自動修、不擋 S13、不代按 merge
+    - 不用 secret、不加 GitHub Action
+    - 不支援 GitLab MR 留言(在那裡跑會明講沒貼上)
+    - 不做行內留言(inline comment),只有一則總結留言
+
+impact:
+  files:
+    - scripts/gates/pr-review                          # 新:prepare / post
+    - scripts/gates/_pr_review.py                      # 新:狀態檔讀寫與 S13 那句話,pr-review 與 runs 共用
+    - agents/pr-reviewer.md                            # 新:tools 只有 Read, Grep, Glob, Skill
+    - scripts/gates/_config.py                         # 改:加站 S12½(兩條車道 opus,算審查類)
+    - scripts/gates/dispatch                           # 改:說明文字的站清單
+    - scripts/gates/runs                               # 改:--set S13 時附上 review 狀態
+    - skills/workflow-orchestrator/SKILL.md            # 改:加 S12½;S11/S13 把 PR 描述的證據表和 review 留言分清楚
+    - skills/workflow-orchestrator/PIPELINE.md         # 改:一行
+    - skills/workflow-orchestrator/references/dispatch-prompts.md  # 改:S12½ 派遣範例
+    - README.md                                        # 改:流程表
+    - README.zh-TW.md                                  # 改:同上
+    - .claude-plugin/plugin.json                       # 改:version 1.0.5 → 1.1.0,沒調高就不會裝上
+    - scripts/gates/tests/test_pr_review               # 新:本卡的測試,可單獨執行
+    - scripts/gates/tests/smoke                        # 新:真的 git repo + 假 gh 從頭跑一遍
+    - scripts/gates/tests/lint                         # 新:變更檔裡的 Python(看 shebang)檢查語法,其他略過
+    - scripts/gates/tests/run                          # 改:一併執行 test_pr_review;F-014 等子行程消失的時間 0.3 秒 → 最多 5 秒
+    - scripts/gates/tests/mutate                       # 改:加本卡的變異
+    - specs/pipeline.yaml                              # 新:本 repo 第一次走自己的 pipeline
+  call_sites: |
+    grep 'STATION_AGENTS|REVIEW_STATIONS'(scripts/):_config.py 定義;dispatch 與 config-check 讀,都是查表,加一格就認得。
+    grep '--set'(SKILL.md、commands/、scripts/):S13 只有 SKILL.md 一處呼叫 runs --set … S13。
+    grep 'S1[123]' 全 repo:流程敘述在 SKILL.md、PIPELINE.md;README 兩份只有流程表。
+  risks:
+    - S12½ 由 orchestrator 照 SKILL.md 執行,腳本無法強迫它派子代理;補法是 S13 主動標出沒跑
+    - 素材只給 diff 與規格,但 /code-review 會自己讀 repo 的其他程式碼(2027-01-02 在真的 PR 上看到)。
+      chiao 同日決定接受:要避開的是寫程式時的推理,不是原始碼;代理自己仍只讀兩個素材檔,不是硬隔離
+    - 周邊程式碼只看了 /code-review 自己去讀的部分,跨檔的問題仍可能漏;留言照實註明
+    - 沒有 Bash,不會實跑;每條都是審查員主張,留言固定標明
+    - 每張卡多一次 opus 派遣加一次 /code-review 的用量
+    - 推送後寫 evidence 會讓 cleanup 拒絕,這是既有問題,dispatch 只多弄髒一個檔;不在本卡修
+    - 基準測試 645/646,F-014 在 PID 1 回收慢的容器裡必紅,屬測試等待太短
+    - 這是 2026-12-17 功能凍結之後的新站,由 chiao 2026-12-31 直接指定
+
+design: |
+  1. 給 /code-review 的目標是 diff 檔,不是 PR 編號。給編號它會讀 PR 描述,而描述裡就是證據表。
+     2026-12-31 實測:plugin 子代理(沒有 Bash)叫得到 Skill code-review,給 diff 檔加規格路徑抓得到違反 example 的錯。
+  2. prepare 產生 pr.diff 與 spec.yaml 兩個檔,並印出完整派遣文字,orchestrator 原樣貼上,不加話。
+     diff 排除 _state.EXCLUDED(evidence、_yield.jsonl、policy.yaml、發版清單),那裡有前面審查的推理與決定。
+     base 用 PR 自己的 base,先 fetch;fetch 失敗就報錯,不用過期的 base。
+  3. 派遣文字釘死 medium 與 --max-findings default:沒寫力度的話 /code-review 會沿用上次輸入的,審查強度會飄。
+  4. 素材與狀態放 git 目錄(依規格路徑推 worktree,絕對路徑,帶卡名):不弄髒工作樹,worktree 移除時一起消失。
+  5. 新舊用 _state.branch_fingerprint 判斷,不看 commit sha:併 main、只改 evidence 或 policy.yaml 都不算舊版。
+  6. 報告走 stdin 進 post,格式 {review_id, review_ran, findings: [{severity, title, file, line, quote, sc}], unverified: []}。
+     severity 只收 must_fix / ask_user / suggestion。review_id 由 prepare 每次新產生,對不上就拒收,舊報告不會配到新 diff。
+     review_ran 必填布林:/code-review 有沒有真的跑完並回結果。prepare 也記下 PR 編號,post 給的編號不同就拒收。
+  7. 證據由腳本核對:quote 是該行原文。在 PR head 的那個檔唯一命中 → 行號以腳本找到的為準;
+     被刪掉的行可對 diff 的減號行;規格要求但沒做的,用規格裡存在的 SC-id 當證據。
+     對不上的移到「沒驗到的項目」並寫原因;必修對不上時結論至少是要問使用者,不會變成可合併。
+     實測 /code-review 吃 diff 檔時,3 次有 2 次檔名或行號寫錯。
+  8. 結論由腳本算,不收子代理自己寫的:有必修 = 要修;有要問、或有必修主張對不上、或 /code-review 沒跑起來 = 要問使用者;
+     其餘 = 可合併。沒跑起來照樣留言並寫明,S13 標沒做完。
+  9. 用 gh api(REST)留言,回應有留言網址才算貼上;失敗後再查一次標記,逾時但其實貼上的不會誤報。
+     留言帶隱藏標記(指紋)。自己帳號貼過同指紋的就更新那則;內容變了另貼新的,舊的保留。
+     貼之前查不到舊留言(gh 失敗)就不貼、報成沒貼上:不知道有沒有貼過,照貼會重複。沒有作者的留言跳過,不算查詢失敗。
+     內文的 @、#、HTML 註解要跳脫;超過 GitHub 的 65536 字元就截斷並註明。
+  10. 狀態:prepare_failed / prepared / report_invalid / post_failed / posted,prepare 一開始就覆寫,不殘留上一輪。
+     任何失敗都不擋 S13:runs --set S13 照樣成功,文字帶 ⚠;SKILL 規定那行原樣轉給使用者。
+  11. S13 期間:指紋變了 → 走完 S11、S12、S12½ 才再回 S13;只改 evidence 或 policy.yaml 不重跑。
+     使用者決定要修 review 的某條 → 先寫會紅的測試,findings add 收進來,loop fix 之後走既有修正流程。
+
+requirements:
+  - id: REQ-001
+    statement: 子代理 SHALL 只拿到 PR 的 diff 和該卡的規格
+    completeness:
+      empty_boundary: [SC-002]
+      error_path: [SC-003]
+      concurrency: "N/A — 同一張卡同時只有一個 orchestrator session,由 handoff 規則保證"
+      illegal_state: [SC-003]
+      authorization: [SC-003]
+      data_migration: "N/A — 新的狀態檔,沒有舊資料"
+    scenarios:
+      - id: SC-001
+        mode: 6a
+        given: {pr_changes: [src/a.py, specs/demo/spec.yaml, specs/demo/evidence/findings.json, specs/_yield.jsonl, specs/policy.yaml]}
+        when: pr-review prepare
+        then: {input_files: [pr.diff, spec.yaml], effort: medium}
+        examples:
+          - in: {pr_changes: [src/a.py, specs/demo/spec.yaml, specs/demo/evidence/findings.json, specs/_yield.jsonl, specs/policy.yaml]}
+            out: {input_files: [pr.diff, spec.yaml], files_in_diff: [src/a.py, specs/demo/spec.yaml], paths_in_prompt: [pr.diff, spec.yaml], effort: medium}
+      - id: SC-002
+        mode: 6a
+        given: {pr_changes: [specs/demo/evidence/findings.json]}
+        when: pr-review prepare
+        then: {exit: 1, message: diff 是空的}
+        examples:
+          - in: {pr_changes: [specs/demo/evidence/findings.json]}
+            out: {exit: 1, message: diff 是空的, state: prepare_failed}
+      - id: SC-003
+        mode: 6a
+        given: {local_head: aaa, pr_head: bbb}
+        when: pr-review prepare
+        then: {exit: 1, state: prepare_failed}
+        examples:
+          - in: {local_head: aaa, pr_head: bbb}
+            out: {exit: 1, message: 本機與 PR 的 head 不同, state: prepare_failed}
+          - in: {gh: exit 1 HTTP 403}
+            out: {exit: 1, message: 讀不到 PR, state: prepare_failed}
+          - in: {pr_state: closed}
+            out: {exit: 1, message: PR 已經關閉, state: prepare_failed}
+          - in: {git_fetch: fails}
+            out: {exit: 1, message: 抓不到 base, state: prepare_failed}
+      - id: SC-004
+        mode: 6a
+        given: {agent: pr-reviewer}
+        when: 讀 agent 定義與 dispatch
+        then: {tools: [Read, Grep, Glob, Skill], model: opus}
+        examples:
+          - in: {agent: pr-reviewer, lane: lite}
+            out: {tools: [Read, Grep, Glob, Skill], subagent_type: "prove-it:pr-reviewer", model: opus}
+
+  - id: REQ-002
+    statement: 審查結果 SHALL 貼成 PR 上一則繁體中文留言,不寫進 PR 描述
+    completeness:
+      empty_boundary: [SC-011]
+      error_path: [SC-014, SC-015]
+      concurrency: [SC-016]
+      illegal_state: [SC-015]
+      authorization: [SC-014]
+      data_migration: "N/A — 不改別人的留言與 PR 描述"
+    scenarios:
+      - id: SC-010
+        mode: 6a
+        given: {must_fix: 1, ask_user: 1, suggestion: 1}
+        when: pr-review post
+        then: {verdict: 要修, endpoint: issues/7/comments}
+        examples:
+          - in: {must_fix: 1, ask_user: 1, suggestion: 1}
+            out: {verdict: 要修, endpoint: issues/7/comments, evidence_shown: "src/a.py:3"}
+          - in: {must_fix: 0, ask_user: 1, suggestion: 1}
+            out: {verdict: 要問使用者}
+          - in: {must_fix: 0, ask_user: 0, suggestion: 1}
+            out: {verdict: 可合併}
+      - id: SC-011
+        mode: 6a
+        given: {findings: [], unverified: []}
+        when: pr-review post
+        then: {verdict: 可合併, always_unverified: 沒有實跑測試}
+        examples:
+          - in: {findings: [], unverified: []}
+            out: {verdict: 可合併, problems_shown: 沒有發現問題, always_unverified: 沒有實跑測試}
+          - in: {findings: [], unverified: [沒看到呼叫端]}
+            out: {verdict: 可合併, unverified_shown: 沒看到呼叫端}
+          - in: {findings: [], unverified: [], review_ran: true}
+            out: {verdict: 可合併, always_unverified: 周邊程式碼只看了, body_lacks: 沒看周邊程式碼}
+          - in: {findings: [], unverified: [], review_ran: false}
+            out: {exit: 0, verdict: 要問使用者, unverified_shown: /code-review 沒跑起來, body_lacks: [可合併, 沒有發現問題]}
+          - in: {must_fix: 1, review_ran: false}
+            out: {exit: 0, verdict: 要修, unverified_shown: /code-review 沒跑起來}
+      - id: SC-012
+        mode: 6a
+        given: {severity: must_fix, quote: 不存在的原文}
+        when: pr-review post
+        then: {verdict: 要問使用者, section: 沒驗到的項目}
+        examples:
+          - in: {severity: must_fix, file: src/a.py, line: 3, quote: 不存在的原文}
+            out: {verdict: 要問使用者, must_fix_count: 0, section: 沒驗到的項目, reason: 原文對不上}
+          - in: {severity: must_fix, file: null, quote: null, sc: null}
+            out: {verdict: 要問使用者, must_fix_count: 0, section: 沒驗到的項目, reason: 沒附證據}
+      - id: SC-013
+        mode: 6a
+        given: {severity: must_fix, line: 9, quote_found_at: 3}
+        when: pr-review post
+        then: {verdict: 要修, evidence_shown: "src/a.py:3"}
+        examples:
+          - in: {severity: must_fix, file: src/a.py, line: 9, quote_found_at: 3}
+            out: {verdict: 要修, must_fix_count: 1, evidence_shown: "src/a.py:3"}
+          - in: {severity: must_fix, file: src/a.py, quote: 只在 diff 減號行的原文}
+            out: {verdict: 要修, must_fix_count: 1, evidence_shown: src/a.py(已刪除的行)}
+          - in: {severity: must_fix, file: null, quote: null, sc: SC-001}
+            out: {verdict: 要修, must_fix_count: 1, evidence_shown: 規格 SC-001}
+      - id: SC-014
+        mode: 6a
+        given: {gh_post: exit 1 HTTP 403}
+        when: pr-review post
+        then: {exit: 1, message: 留言沒貼上, state: post_failed}
+        examples:
+          - in: {gh_post: exit 1 HTTP 403}
+            out: {exit: 1, message: 留言沒貼上, state: post_failed, reason: HTTP 403}
+          - in: {gh_post: exit 0 but no html_url}
+            out: {exit: 1, message: 留言沒貼上, state: post_failed, reason: 沒有留言網址}
+          - in: {gh_post: timeout, marker_found_after: true}
+            out: {exit: 0, state: posted}
+          - in: {comment_lookup: exit 1 HTTP 403}
+            out: {exit: 1, message: 留言沒貼上, state: post_failed, reason: 查不到舊留言, comments_posted: 0}
+      - id: SC-015
+        mode: 6a
+        given: {report: not json}
+        when: pr-review post
+        then: {exit: 1, state: report_invalid, comments_posted: 0}
+        examples:
+          - in: {report: not json}
+            out: {exit: 1, message: 報告讀不懂, state: report_invalid, comments_posted: 0}
+          - in: {report: no unverified field}
+            out: {exit: 1, message: 缺 unverified, state: report_invalid, comments_posted: 0}
+          - in: {severity: critical}
+            out: {exit: 1, message: 不認得的嚴重度, state: report_invalid, comments_posted: 0}
+          - in: {review_id: from previous prepare}
+            out: {exit: 1, message: review_id 對不上, state: report_invalid, comments_posted: 0}
+          - in: {diff_changed_after_prepare: true}
+            out: {exit: 1, message: 重跑 prepare, state: report_invalid, comments_posted: 0}
+          - in: {report: no review_ran field}
+            out: {exit: 1, message: 缺 review_ran, state: report_invalid, comments_posted: 0}
+          - in: {review_ran: "false"}
+            out: {exit: 1, message: 缺 review_ran 或型別不對, state: report_invalid, comments_posted: 0}
+          - in: {prepared_pr: 7, post_pr: 8}
+            out: {exit: 1, message: "prepare 的是 PR #7", state: report_invalid, comments_posted: 0}
+          - in: {prepared_pr: 7, post_pr: 8, then_post_pr: 7}
+            out: {exit: 0, state: posted, comments_posted: 1}
+      - id: SC-016
+        mode: 6a
+        given: {own_comment_marker: same fingerprint}
+        when: pr-review post
+        then: {new_comments: 0, updated_comments: 1}
+        examples:
+          - in: {own_comment_marker: same fingerprint}
+            out: {new_comments: 0, updated_comments: 1}
+          - in: {own_comment_marker: older fingerprint}
+            out: {new_comments: 1, updated_comments: 0}
+          - in: {other_user_marker: same fingerprint}
+            out: {new_comments: 1, updated_comments: 0}
+      - id: SC-017
+        mode: 6a
+        given: {title: "@someone 見 #12 <!-- x"}
+        when: pr-review post
+        then: {mentions: 0, issue_links: 0}
+        examples:
+          - in: {title: "@someone 見 #12 <!-- x"}
+            out: {mentions: 0, issue_links: 0, markers_in_body: 1}
+          - in: {body_chars: 70000}
+            out: {body_max: 65536, note: 內容過長已截斷}
+
+  - id: REQ-003
+    statement: S13 SHALL 帶出 review 結果,而且不被 review 擋住
+    completeness:
+      empty_boundary: [SC-021]
+      error_path: [SC-022]
+      concurrency: "N/A — runs --set 由同一個 orchestrator 依序呼叫"
+      illegal_state: [SC-021, SC-022]
+      authorization: "N/A — 只讀本機狀態檔,不連網"
+      data_migration: [SC-021]
+    scenarios:
+      - id: SC-020
+        mode: 6a
+        given: {state: posted, must_fix_count: 2}
+        when: runs --set S13
+        then: {exit: 0, blocked_on: human, label_has: 必修 2 條}
+        examples:
+          - in: {state: posted, must_fix_count: 2, unverified_must_fix: 1}
+            out: {exit: 0, blocked_on: human, label_has: 必修 2 條, also: 另有 1 條必修主張證據對不上, url_shown: "https://example.test/pull/7#c1"}
+          - in: {state: posted, must_fix_count: 0, called_from: 主 checkout, spec_in: linked worktree}
+            out: {exit: 0, blocked_on: human, label_has: 必修 0 條}
+          - in: {state: posted, must_fix_count: 0, review_ran: false}
+            out: {exit: 0, blocked_on: human, label_has: ⚠ PR review 沒做完, reason: /code-review 沒跑起來, count_shown: 必修 0 條, url_shown: "https://example.test/pull/7#c1"}
+      - id: SC-021
+        mode: 6a
+        given: {state: missing}
+        when: runs --set S13
+        then: {exit: 0, label_has: ⚠ 沒跑 PR review}
+        examples:
+          - in: {state: missing}
+            out: {exit: 0, label_has: ⚠ 沒跑 PR review}
+          - in: {state: posted, must_fix_count: 1, product_code_changed_after: true}
+            out: {exit: 0, label_has: ⚠ review 審的是舊版, count_shown: 必修 1 條}
+          - in: {state: posted, merged_main_after: true}
+            out: {exit: 0, label_lacks: 舊版}
+          - in: {state: posted, only_changed_after: specs/policy.yaml}
+            out: {exit: 0, label_lacks: 舊版}
+          - in: {state: missing, stage: S9, label: 驗證關}
+            out: {exit: 0, label: 驗證關}
+      - id: SC-022
+        mode: 6a
+        given: {state: post_failed, reason: HTTP 403}
+        when: runs --set S13
+        then: {exit: 0, label_has: ⚠ review 留言沒貼上}
+        examples:
+          - in: {state: post_failed, reason: HTTP 403, must_fix_count: 2}
+            out: {exit: 0, label_has: ⚠ review 留言沒貼上, reason: HTTP 403, count_shown: 必修 2 條}
+          - in: {state: prepared}
+            out: {exit: 0, label_has: ⚠ PR review 沒做完}
+          - in: {state: prepare_failed, reason: 讀不到 PR}
+            out: {exit: 0, label_has: ⚠ PR review 沒做完, reason: 讀不到 PR}
+          - in: {state: report_invalid, reason: 報告讀不懂}
+            out: {exit: 0, label_has: ⚠ PR review 沒做完, reason: 報告讀不懂}
+          - in: {state: post_failed, reason: HTTP 403, review_ran: false}
+            out: {exit: 0, label_has: ⚠ review 留言沒貼上, also: /code-review 沒跑起來}
+
+  - id: REQ-004
+    statement: 流程文件 SHALL 在 S12 與 S13 之間呼叫這一站,證據表行為不變
+    completeness:
+      empty_boundary: "N/A — 文件順序檢查,沒有空輸入"
+      error_path: "N/A — 失敗路徑由 REQ-002 與 REQ-003 涵蓋"
+      concurrency: "N/A — 只檢查 repo 裡的靜態文件,不執行任何流程"
+      illegal_state: "N/A — 靜態文件,沒有狀態"
+      authorization: "N/A — 讀 repo 裡的檔案不涉及任何權限"
+      data_migration: "N/A — 只改說明文件,沒有要搬移的資料"
+    scenarios:
+      - id: SC-030
+        mode: 6a
+        given: {doc: SKILL.md}
+        when: 依序找階段標題與指令
+        then: {order: [S12, S12½, S13]}
+        examples:
+          - in: {doc: SKILL.md}
+            out: {order: [S12, S12½, S13], commands_in_section: [dispatch, pr-review prepare, pr-review post], next: runs --set}
+      - id: SC-031
+        mode: 6a
+        given: {dashboard_json: 固定樣本}
+        when: pr-comment
+        then: {output: 與改動前逐字相同}
+        examples:
+          - in: {dashboard_json: 固定樣本}
+            out: {output: 與改動前逐字相同, mentions_pr_review: false}
+
+tasks:
+  - {done: false, text: "_pr_review.py、pr-review prepare / post"}
+  - {done: false, text: "agents/pr-reviewer.md、_config.py 的 S12½"}
+  - {done: false, text: "runs --set S13 附上 review 狀態"}
+  - {done: false, text: "SKILL.md、PIPELINE.md、dispatch-prompts.md、README 兩份、version"}
+  - {done: false, text: "測試、變異、smoke、lint"}

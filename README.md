@@ -18,6 +18,7 @@ When an AI writes both the code and the tests, they share the same understanding
 | Implement | Changes product code only. The spec and locked tests are off limits | AI |
 | Verify | Runs scripted gates, then a smoke test, then AI review | Scripts and AI |
 | Deliver | Pushes the feature branch and opens a PR with an evidence report | AI |
+| PR review | A fresh agent that is given only the diff and the spec reviews the PR and posts a comment. Its claims are not reproduced and never block the merge | AI |
 | **Merge** | You check the evidence and merge | **You** |
 
 Questions the spec does not cover are listed on the PR in two groups:

@@ -1,0 +1,25 @@
+✓ prepare(exit 0)
+只讀這兩個檔:
+- diff:/tmp/tmpu6awregr/repo/.git/pr-review/demo/input/pr.diff
+- 規格:/tmp/tmpu6awregr/repo/.git/pr-review/demo/input/spec.yaml
+
+用 Skill 工具跑 code-review,args 照抄這一行:
+medium --max-findings default /tmp/tmpu6awregr/repo/.git/pr-review/demo/input/pr.diff(對照規格 /tmp/tmpu6awregr/repo/.git/pr-review/demo/input/spec.yaml)
+
+review_id:de8f822e11f37832
+
+照你的定義分級,最後只輸出那份 JSON。
+
+✓ post(exit 0)
+要修(必修 1 條):https://example.test/pull/7#c1
+
+✓ runs --set S13(exit 0)
+demo: S13 等你按 merge · PR review:必修 1 條 https://example.test/pull/7#c1 (等 human)
+
+✓ post 貼失敗(exit 1)
+✘ 留言沒貼上:gh: Forbidden (HTTP 403)
+
+✓ 貼失敗後 runs --set S13(exit 0)
+demo: S13 等你按 merge · ⚠ review 留言沒貼上:gh: Forbidden (HTTP 403) · 必修 1 條 (等 human)
+
+smoke: PASS

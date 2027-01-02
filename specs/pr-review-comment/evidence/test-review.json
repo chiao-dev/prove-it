@@ -1,0 +1,19 @@
+{
+  "ok": true,
+  "mechanical_only": true,
+  "at": "2027-01-02T05:06:43+00:00",
+  "tests": 53,
+  "scope_source": "evidence/tests.hash",
+  "reviewed_modes": [
+    "6a",
+    "6b"
+  ],
+  "deferred_smoke": [],
+  "files": {
+    "scripts/gates/tests/test_pr_review": "sha256:73598fd8b162f672e85e81a770f95150de1164772e02d5c11a4e095928675ec2"
+  },
+  "tree": "tree:11f6541870763a631ad2fd9c143f31245c239c4d",
+  "errors": [],
+  "warnings": [],
+  "agent": null
+}

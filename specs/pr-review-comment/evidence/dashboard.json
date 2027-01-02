@@ -1,0 +1,112 @@
+{
+  "name": "pr-review-comment",
+  "branch": "claude/great-hamilton-x9pq6p",
+  "scale": "48 files changed, 5641 insertions(+), 22 deletions(-)",
+  "phase": "delivery",
+  "approval_anchor": "committed",
+  "lane": "lite",
+  "gates": [
+    {
+      "id": "G0",
+      "what": "規格檢查",
+      "ok": true,
+      "note": "schema/完備性/可測性"
+    },
+    {
+      "id": "G1/2",
+      "what": "規格與測試沒被偷改",
+      "ok": true,
+      "note": "指紋比對"
+    },
+    {
+      "id": "G2b",
+      "what": "測試在凍結前審過",
+      "ok": true,
+      "note": "53 條測試 · 機械(lite:語意審查不要求)"
+    },
+    {
+      "id": "G6",
+      "what": "規格↔測試雙向",
+      "ok": true,
+      "note": "17 條 Scenario · 涵蓋 17"
+    },
+    {
+      "id": "G3",
+      "what": "lint(變更的檔案)",
+      "ok": true,
+      "note": "48 個檔案"
+    },
+    {
+      "id": "G4",
+      "what": "測試實作後是綠的",
+      "ok": true,
+      "cached": true,
+      "note": "全綠(沿用 01-02 07:45 的結果)"
+    },
+    {
+      "id": "G5",
+      "what": "每條測試都曾真的紅過",
+      "ok": true,
+      "note": "lite 車道不要求(缺 red.json)",
+      "waived": true
+    },
+    {
+      "id": "G7",
+      "what": "新增的東西到得了",
+      "ok": true,
+      "note": "2 個新型別 · 0 個沒有建構點"
+    },
+    {
+      "id": "S",
+      "what": "smoke:真的入口跑一次",
+      "ok": true,
+      "note": "0.7s · 截圖 0 張"
+    },
+    {
+      "id": "G9/10",
+      "what": "獨立讀者 + 對抗審查",
+      "ok": true,
+      "note": "提出 25 → 作廢 0 → 證實 25 · 變異 17 條:被殺 17、存活 0 · lite:只要求 G10 · G10 之後的修正走增量審查 3 段(M-001、M-002、M-003、M-004、M-005、M-006、M-007、M-008、M-009、M-010、M-011、M-012、M-013、M-014、M-015、M-016、M-017、F-001、F-003、F-008)"
+    }
+  ],
+  "attention": [
+    {
+      "tag": "預設接受",
+      "title": "F-002:留言其實貼上了,但補查也失敗時報成沒貼上",
+      "body": "補查失敗時要不要改說不確定有沒有貼上,並略過 null user、忽略結尾空白? 重現:python3 specs/pr-review-comment/evidence/repro/d_lookupfail.py。預設接受風險、不擋推;要防 → `findings set F-002 added_example` 走 S7 加 example。",
+      "decision": false
+    },
+    {
+      "tag": "預設接受",
+      "title": "F-004:quote 少了縮排又有多處相同時,證據行號可能標到另一行",
+      "body": "要不要優先採用報告的行號? 重現:python3 specs/pr-review-comment/evidence/repro/a_ambiguous.py。預設接受風險、不擋推;要防 → `findings set F-004 added_example` 走 S7 加 example。",
+      "decision": false
+    },
+    {
+      "tag": "預設接受",
+      "title": "F-005:標題寫 GH-12 或完整 issue 網址時沒有跳脫",
+      "body": "要不要一起擋? 重現:python3 specs/pr-review-comment/evidence/repro/i_escape.py。預設接受風險、不擋推;要防 → `findings set F-005 added_example` 走 S7 加 example。",
+      "decision": false
+    },
+    {
+      "tag": "預設接受",
+      "title": "F-006:貼上之後再 post 一次壞報告,S13 變成沒做完",
+      "body": "要不要讓 posted 之後的壞報告不覆寫狀態? 重現:python3 specs/pr-review-comment/evidence/repro/e_badrepost.py。預設接受風險、不擋推;要防 → `findings set F-006 added_example` 走 S7 加 example。",
+      "decision": false
+    },
+    {
+      "tag": "預設接受",
+      "title": "F-007:狀態檔被外力改出無法編碼的字元時,runs --set S13 會失敗",
+      "body": "要不要把不能編碼的字元換掉? 重現:python3 specs/pr-review-comment/evidence/repro/f_state.py。預設接受風險、不擋推;要防 → `findings set F-007 added_example` 走 S7 加 example。",
+      "decision": false
+    },
+    {
+      "tag": "無畫面證據",
+      "title": "沒有任何截圖",
+      "body": "如果這次有畫面變更,單元測試驗不到它的呈現。",
+      "decision": false
+    }
+  ],
+  "screenshots": [],
+  "auto_push_ok": true
+}
