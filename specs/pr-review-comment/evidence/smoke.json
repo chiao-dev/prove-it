@@ -3,12 +3,12 @@
   "exit_code": 0,
   "timed_out": false,
   "command": "scripts/gates/tests/smoke",
-  "duration_s": 0.5,
+  "duration_s": 0.7,
   "too_slow": false,
   "screenshots": [],
   "required_scenarios": [],
   "scenario_results": [],
   "evidence_errors": [],
-  "at": "2027-01-02T03:36:11+00:00",
-  "tree": "tree:0971f74e430ed597f9cbf1d0d4baed1faa2b2a7f"
+  "at": "2027-01-02T07:39:16+00:00",
+  "tree": "tree:340bede6be6c5b4bfe852ba66e6ab66134625d42"
 }

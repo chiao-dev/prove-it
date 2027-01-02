@@ -126,6 +126,8 @@ if method == "GET" and endpoint == repo + "pulls/7":
 if method == "GET" and endpoint == "user":
     done({"login": "me"})
 if method == "GET" and endpoint and endpoint.startswith(repo + "issues/7/comments?per_page=100&page="):
+    if data["lookup"] == "403":
+        done(code=1, err=FORBIDDEN)
     page = int(endpoint.rsplit("=", 1)[1])
     done(data["comments"][(page - 1) * 100:page * 100])
 if method == "POST" and endpoint == repo + "issues/7/comments" and payload:
@@ -211,7 +213,8 @@ class World:
         (bin_dir / "gh").chmod(0o755)
         self.gh_path = self.base / "gh.json"
         self.gh_path.write_text(json.dumps({"head": git(self.root, "rev-parse", "HEAD"), "state": "open",
-                                            "pulls": "ok", "post": "ok", "comments": [], "calls": []}))
+                                            "pulls": "ok", "post": "ok", "lookup": "ok",
+                                            "comments": [], "calls": []}))
         self.env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
                     "FAKE_GH_STATE": str(self.gh_path)}
         self.cwd = self.root
@@ -500,6 +503,18 @@ def req_002() -> None:
         check("記到那則的網址", w.state().get("url") == PR_URL + "1" and PR_URL + "1" in out, out)
         check("沒有重貼", len(w.gh()["comments"]) == 1, w.gh()["comments"])
 
+    with case("SC-014 貼之前查舊留言 HTTP 403、同指紋那則其實在 → exit 1 留言沒貼上,原因查不到舊留言,不重複貼"):
+        w = World()
+        review_id = w.prepared()
+        old = w.seed_comment(w.fingerprint(), "me")
+        w.set_gh(lookup="403")
+        code, out = w.post(report(review_id, finding()))
+        check("exit 1", code == 1, (code, out))
+        check("訊息", "留言沒貼上" in out, out)
+        check("狀態", w.state().get("state") == "post_failed", w.state())
+        check("原因", "查不到舊留言" in str(w.state().get("reason")), w.state())
+        check("沒有任何寫入", w.writes() == [] and [c["body"] for c in w.gh()["comments"]] == [old], w.writes())
+
     with case("SC-015 stdin 不是 JSON → 報告讀不懂,report_invalid,沒貼留言"):
         w = World()
         w.prepared()
@@ -559,7 +574,7 @@ def req_002() -> None:
         check("狀態", w.state().get("state") == "report_invalid", w.state())
         check("留言 0 則", len(w.gh()["comments"]) == 0 and w.writes() == [], w.writes())
 
-    with case('SC-015 review_ran 是字串 "false" → 缺 review_ran 或型別不對,report_invalid,沒貼留言'):
+    with case("SC-015 review_ran 是字串 false → 缺 review_ran 或型別不對,report_invalid,沒貼留言"):
         w = World()
         review_id = w.prepared()
         code, out = w.post({**report(review_id), "review_ran": "false"})

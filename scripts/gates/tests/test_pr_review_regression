@@ -211,6 +211,38 @@ def github() -> None:
             if not posted_first:
                 check("原因是沒回應", "秒沒回應" in str(w.state().get("reason")), w.state())
 
+    with case("F-008 有一則 user 為 null 的留言(帳號已刪)→ 照樣貼上,不算查詢失敗"):
+        w = t.World()
+        w.set_gh(comments=[{"id": 1, "body": "x", "html_url": "u1", "user": None}])
+        review_id = w.prepared()
+        code, out = w.post(report(review_id, finding()))
+        check("exit 0", code == 0, (code, out))
+        check("狀態", w.state().get("state") == "posted", w.state())
+        check("多貼一則", len(w.gh()["comments"]) == 2, w.gh()["comments"])
+
+    with case("F-008 GET user 失敗 → 沒有寫入,post_failed,原因查不到舊留言"):
+        w = t.World()
+        patch_gh(w, 'done({"login": "me"})', 'done(code=1, err=FORBIDDEN)')
+        review_id = w.prepared()
+        code, out = w.post(report(review_id, finding()))
+        reason = str(w.state().get("reason"))
+        check("exit 1", code == 1, (code, out))
+        check("狀態", w.state().get("state") == "post_failed", w.state())
+        check("原因", "查不到舊留言" in reason and "HTTP 403" in reason, reason)
+        check("沒有寫入", w.writes() == [], w.writes())
+
+    with case("F-008 貼文逾時且補查也失敗 → post_failed,原因是貼文的,不丟未處理例外"):
+        w = t.World()
+        timeout = 'done(code=1, err="gh: context deadline exceeded")'
+        patch_gh(w, timeout, f'data["lookup"] = "403"; {timeout}')
+        w.set_gh(post="timeout")
+        review_id = w.prepared()
+        code, out = w.post(report(review_id, finding()))
+        reason = str(w.state().get("reason"))
+        check("exit 1", code == 1 and "Traceback" not in out, (code, out))
+        check("狀態", w.state().get("state") == "post_failed", w.state())
+        check("原因是貼文的", "deadline exceeded" in reason and "查不到舊留言" not in reason, reason)
+
 
 # ---------------------------------------------------------------- 狀態、S13、派遣
 

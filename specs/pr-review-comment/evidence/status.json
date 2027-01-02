@@ -1,8 +1,8 @@
 {
-  "stage": "S13",
-  "label": "等你按 merge · PR review:必修 1 條 https://github.com/chiao-dev/prove-it/pull/5#issuecomment-8298127555",
-  "blocked_on": "human",
-  "updated_at": "2027-01-02T03:46:37+00:00",
+  "stage": "S9",
+  "label": "全綠,待 commit 後跑 delivery",
+  "blocked_on": null,
+  "updated_at": "2027-01-02T07:45:55+00:00",
   "history": [
     {
       "at": "2026-12-31T02:05:32+00:00",
@@ -73,6 +73,21 @@
       "at": "2027-01-02T03:46:37+00:00",
       "stage": "S13",
       "blocked_on": "human"
+    },
+    {
+      "at": "2027-01-02T05:06:43+00:00",
+      "stage": "S9",
+      "blocked_on": null
+    },
+    {
+      "at": "2027-01-02T07:43:16+00:00",
+      "stage": "S10",
+      "blocked_on": null
+    },
+    {
+      "at": "2027-01-02T07:45:55+00:00",
+      "stage": "S9",
+      "blocked_on": null
     }
   ]
 }

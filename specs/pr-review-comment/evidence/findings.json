@@ -311,6 +311,21 @@
       ],
       "model": "opus",
       "at": "2027-01-02T02:47:14+00:00"
+    },
+    {
+      "id": "F-008",
+      "gate": "G10",
+      "class": "must_fix",
+      "title": "查舊留言失敗時當成沒貼過,同一版會重複貼留言",
+      "sc": "SC-016",
+      "repro": "python3 specs/pr-review-comment/evidence/repro/k_lookup_dup.py",
+      "question": null,
+      "status": "fixed",
+      "files": [
+        "scripts/gates/pr-review"
+      ],
+      "model": "opus",
+      "at": "2027-01-02T05:06:43+00:00"
     }
   ],
   "dispatched": {
@@ -324,9 +339,9 @@
     }
   },
   "summary": {
-    "proposed": 24,
+    "proposed": 25,
     "void": 0,
-    "confirmed": 24
+    "confirmed": 25
   },
   "increments": [
     {
@@ -367,6 +382,18 @@
       "findings": [
         "F-001",
         "F-003"
+      ],
+      "model": "opus"
+    },
+    {
+      "at": "2027-01-02T07:43:16+00:00",
+      "base": "tree:0971f74e430ed597f9cbf1d0d4baed1faa2b2a7f",
+      "base_diff": "diff:5c38b62074eb05ee636fbe03a3edaf043d37b24f82d4b0255978838727f92f91",
+      "tree": "tree:340bede6be6c5b4bfe852ba66e6ab66134625d42",
+      "diff": "diff:1e4bb22d578fe688d5a34f539226224139771b1695a7bf4da6b547bf65b1beba",
+      "mb": "b095838be44069b2838337bbb6aff304bbfddec8",
+      "findings": [
+        "F-008"
       ],
       "model": "opus"
     }

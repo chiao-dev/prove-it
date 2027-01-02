@@ -45,6 +45,11 @@
       "lane": "lite",
       "model": "sonnet",
       "result": "pass"
+    },
+    {
+      "at": "2027-01-02T05:06:43+00:00",
+      "lane": "lite",
+      "model": "sonnet"
     }
   ],
   "G10-fix": [
@@ -55,6 +60,11 @@
     },
     {
       "at": "2027-01-02T03:36:19+00:00",
+      "lane": "lite",
+      "model": "opus"
+    },
+    {
+      "at": "2027-01-02T07:39:18+00:00",
       "lane": "lite",
       "model": "opus"
     }

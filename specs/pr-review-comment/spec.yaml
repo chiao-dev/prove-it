@@ -3,7 +3,7 @@ meta:
   ticket: null
   capability: pr-review
   change_type: ADDED
-  draft_version: 3
+  draft_version: 4
   risk_flags:
     permissions: false
     privacy: false
@@ -85,6 +85,7 @@ design: |
      其餘 = 可合併。沒跑起來照樣留言並寫明,S13 標沒做完。
   9. 用 gh api(REST)留言,回應有留言網址才算貼上;失敗後再查一次標記,逾時但其實貼上的不會誤報。
      留言帶隱藏標記(指紋)。自己帳號貼過同指紋的就更新那則;內容變了另貼新的,舊的保留。
+     貼之前查不到舊留言(gh 失敗)就不貼、報成沒貼上:不知道有沒有貼過,照貼會重複。沒有作者的留言跳過,不算查詢失敗。
      內文的 @、#、HTML 註解要跳脫;超過 GitHub 的 65536 字元就截斷並註明。
   10. 狀態:prepare_failed / prepared / report_invalid / post_failed / posted,prepare 一開始就覆寫,不殘留上一輪。
      任何失敗都不擋 S13:runs --set S13 照樣成功,文字帶 ⚠;SKILL 規定那行原樣轉給使用者。
@@ -213,6 +214,8 @@ requirements:
             out: {exit: 1, message: 留言沒貼上, state: post_failed, reason: 沒有留言網址}
           - in: {gh_post: timeout, marker_found_after: true}
             out: {exit: 0, state: posted}
+          - in: {comment_lookup: exit 1 HTTP 403}
+            out: {exit: 1, message: 留言沒貼上, state: post_failed, reason: 查不到舊留言, comments_posted: 0}
       - id: SC-015
         mode: 6a
         given: {report: not json}

@@ -248,25 +248,32 @@ def render(mark: str, head: str, verdict: str, shown: list, lost: list, unverifi
 
 
 def find_own(root: pathlib.Path, pr: str, mark: str) -> dict | None:
-    """自己帳號貼過、同一個指紋的留言。查不到(含 gh 失敗)= 沒有。別人貼的標記不算。"""
+    """自己帳號貼過、同一個指紋的留言;沒有回 None,查不到丟 Failed。別人貼的標記不算。"""
     try:
         login = gh(root, "user")["login"]
         page = 1
         while True:
             items = gh(root, f"repos/{{owner}}/{{repo}}/issues/{pr}/comments?per_page=100&page={page}")
+            if not isinstance(items, list):
+                raise Failed("gh 回應格式不對")
             for item in items:
-                if item["user"]["login"] == login and str(item.get("body") or "").startswith(marker(mark)):
+                # 帳號刪掉的留言 user 是 null:不是自己的,不能讓整個查詢失敗
+                if item["user"] and item["user"]["login"] == login and str(item.get("body") or "").startswith(marker(mark)):
                     return item
             if len(items) < 100:
                 return None
             page += 1
-    except (Failed, KeyError, TypeError):
-        return None
+    except (KeyError, TypeError) as exc:
+        raise Failed("gh 回應格式不對") from exc
 
 
 def publish(root: pathlib.Path, pr: str, mark: str, body: str) -> str:
     """貼出去(同指紋就更新),回傳留言網址。"""
-    old = find_own(root, pr, mark)
+    # 不知道有沒有貼過就不貼,照貼會重複
+    try:
+        old = find_own(root, pr, mark)
+    except Failed as exc:
+        raise Failed(f"查不到舊留言:{exc}") from exc
     method, endpoint = (("PATCH", f"repos/{{owner}}/{{repo}}/issues/comments/{old['id']}") if old
                         else ("POST", f"repos/{{owner}}/{{repo}}/issues/{pr}/comments"))
     try:
@@ -277,7 +284,10 @@ def publish(root: pathlib.Path, pr: str, mark: str, body: str) -> str:
     except Failed as exc:
         reason = str(exc)
     # 逾時但其實貼上了的不能報成沒貼上;內文要一致,更新失敗時舊的那則不算
-    found = find_own(root, pr, mark)
+    try:
+        found = find_own(root, pr, mark)
+    except Failed:
+        found = None   # 補查也失敗:回報原本的貼文原因
     if found and str(found.get("body")).replace("\r\n", "\n") == body and found.get("html_url"):
         return found["html_url"]
     raise Failed(reason)
