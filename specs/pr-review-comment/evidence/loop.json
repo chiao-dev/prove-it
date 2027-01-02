@@ -237,6 +237,34 @@
           "event": "resolved"
         }
       ]
+    },
+    "F-001": {
+      "fixes": 1,
+      "status": "resolved",
+      "history": [
+        {
+          "at": "2027-01-02T03:36:19+00:00",
+          "event": "fix"
+        },
+        {
+          "at": "2027-01-02T03:41:47+00:00",
+          "event": "resolved"
+        }
+      ]
+    },
+    "F-003": {
+      "fixes": 1,
+      "status": "resolved",
+      "history": [
+        {
+          "at": "2027-01-02T03:36:19+00:00",
+          "event": "fix"
+        },
+        {
+          "at": "2027-01-02T03:41:47+00:00",
+          "event": "resolved"
+        }
+      ]
     }
   },
   "redispatch": {}

@@ -1,12 +1,12 @@
 ✓ prepare(exit 0)
 只讀這兩個檔:
-- diff:/tmp/tmpszt63ym6/repo/.git/pr-review/demo/input/pr.diff
-- 規格:/tmp/tmpszt63ym6/repo/.git/pr-review/demo/input/spec.yaml
+- diff:/tmp/tmp2wss3q40/repo/.git/pr-review/demo/input/pr.diff
+- 規格:/tmp/tmp2wss3q40/repo/.git/pr-review/demo/input/spec.yaml
 
 用 Skill 工具跑 code-review,args 照抄這一行:
-medium --max-findings default /tmp/tmpszt63ym6/repo/.git/pr-review/demo/input/pr.diff(對照規格 /tmp/tmpszt63ym6/repo/.git/pr-review/demo/input/spec.yaml)
+medium --max-findings default /tmp/tmp2wss3q40/repo/.git/pr-review/demo/input/pr.diff(對照規格 /tmp/tmp2wss3q40/repo/.git/pr-review/demo/input/spec.yaml)
 
-review_id:a88042f0ec481b98
+review_id:63c598ea2bdd4583
 
 照你的定義分級,最後只輸出那份 JSON。
 

@@ -12,6 +12,11 @@
       "lane": "lite",
       "model": "sonnet",
       "result": "pass"
+    },
+    {
+      "at": "2027-01-02T03:28:40+00:00",
+      "lane": "lite",
+      "model": "sonnet"
     }
   ],
   "S8": [
@@ -20,6 +25,11 @@
       "lane": "lite",
       "model": "sonnet",
       "result": "pass"
+    },
+    {
+      "at": "2027-01-02T03:29:58+00:00",
+      "lane": "lite",
+      "model": "sonnet"
     }
   ],
   "G10": [
@@ -40,6 +50,11 @@
   "G10-fix": [
     {
       "at": "2027-01-02T02:58:03+00:00",
+      "lane": "lite",
+      "model": "opus"
+    },
+    {
+      "at": "2027-01-02T03:36:19+00:00",
       "lane": "lite",
       "model": "opus"
     }

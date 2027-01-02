@@ -85,7 +85,7 @@ def main() -> int:
         s13 = [runs, "--set", spec, "S13", "等你按 merge", "--blocked-on", "human"]
         prepared = step("prepare", [review, "prepare", spec, "--pr", "7"], root, 0, "review_id:")
         review_id = prepared.partition("review_id:")[2].split("\n")[0]
-        report = json.dumps({"review_id": review_id, "unverified": [], "findings": [
+        report = json.dumps({"review_id": review_id, "review_ran": True, "unverified": [], "findings": [
             {"severity": "must_fix", "title": "值不對", "file": "a.py", "line": 1, "quote": "x = 2", "sc": None}]})
         post = [review, "post", spec, "--pr", "7"]
         step("post", post, root, 0, "要修(必修 1 條):https://example.test/pull/7#c1", report)

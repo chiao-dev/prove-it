@@ -1293,7 +1293,7 @@ MUTATIONS: list[tuple[str, str, str, str]] = [
      ' try")'),
     # ---- pr-review(S12½)----
     ("pr-review", "必修主張證據對不上卻算可合併",
-     'asking or lost_must else "可合併"', 'asking else "可合併"'),
+     'asking or lost_must or not ran else "可合併"', 'asking or not ran else "可合併"'),
     ("pr-review", "回應沒有 html_url 也當成貼上",
      'if isinstance(answer, dict) and answer.get("html_url"):\n            return answer["html_url"]',
      'if isinstance(answer, dict):\n            return str(answer.get("html_url"))'),
@@ -1313,6 +1313,12 @@ MUTATIONS: list[tuple[str, str, str, str]] = [
      'note = f"⚠ review 審的是舊版 · {note}"', 'pass'),
     ("_pr_review.py", "沒跑 review 時 S13 不吭聲",
      'return "⚠ 沒跑 PR review"', 'return ""'),
+    ("pr-review", "review_ran false 仍可合併",
+     'asking or lost_must or not ran else "可合併"', 'asking or lost_must else "可合併"'),
+    ("pr-review", "PR 編號不比對,報告貼到別的 PR",
+     'if keep["pr"] != pr:', 'if False:'),
+    ("_pr_review.py", "S13 不標沒跑起來",
+     'if state.get("review_ran") is False else ""', 'if False else ""'),
     ("runs", "S13 不附 review 狀態",
      'if argv[1] == "S13":', 'if False:'),
 ]

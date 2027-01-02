@@ -212,7 +212,7 @@
       "sc": null,
       "repro": "python3 specs/pr-review-comment/evidence/repro/c_notrun.py",
       "question": "要不要在報告加必填欄位 review_ran,false 就不給可合併,S13 標沒做完?",
-      "status": "confirmed",
+      "status": "added_example",
       "files": [
         "scripts/gates/pr-review",
         "scripts/gates/_pr_review.py",
@@ -245,7 +245,7 @@
       "sc": null,
       "repro": "python3 specs/pr-review-comment/evidence/repro/b_wrongpr.py",
       "question": "要不要把 PR 編號存進狀態檔,不一致就拒絕?",
-      "status": "confirmed",
+      "status": "added_example",
       "files": [
         "scripts/gates/pr-review"
       ],
@@ -354,6 +354,19 @@
         "M-015",
         "M-016",
         "M-017"
+      ],
+      "model": "opus"
+    },
+    {
+      "at": "2027-01-02T03:41:47+00:00",
+      "base": "tree:e92691bfe29ba0567a8c6bd0bbd0427f617ce619",
+      "base_diff": "diff:04789443e810c96986d5d9bb13b9a77cd5af312bfae3424918686bf0bd39a6d0",
+      "tree": "tree:0971f74e430ed597f9cbf1d0d4baed1faa2b2a7f",
+      "diff": "diff:5c38b62074eb05ee636fbe03a3edaf043d37b24f82d4b0255978838727f92f91",
+      "mb": "b095838be44069b2838337bbb6aff304bbfddec8",
+      "findings": [
+        "F-001",
+        "F-003"
       ],
       "model": "opus"
     }

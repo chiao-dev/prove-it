@@ -159,7 +159,7 @@ Agent(subagent_type="prove-it:pr-reviewer", description="S12½ pr-reviewer {name
 ```
 
 prompt 就是 `scripts/gates/pr-review prepare specs/{name}/spec.yaml --pr <N>` 印出的整段文字,**原樣貼上,不加話** ——
-多給任何背景,它就不是只看 diff 與規格的獨立審查了。它回的 JSON 原樣從 stdin 餵給 `pr-review post`。
+多給任何背景,它就不是只拿到 diff 與規格的獨立審查了。它回的 JSON 原樣從 stdin 餵給 `pr-review post`。
 
 ---
 

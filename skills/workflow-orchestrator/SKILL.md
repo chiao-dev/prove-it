@@ -429,7 +429,7 @@ gh run view <id> --log-failed                            # 拉失敗的 log
 
 ### S12½ PR review
 
-全新 context 的子代理只看 PR 的 diff 和本卡規格,跑 `/code-review`,結果留言在 PR 上。**只提供結論,不擋 merge。**
+全新 context 的子代理只拿到 PR 的 diff 和本卡規格,跑 `/code-review`(它會自己讀 repo 的其他程式碼),結果留言在 PR 上。**只提供結論,不擋 merge。**
 `ci: none` 也要跑。依序(`<N>` 是 PR 編號):
 
 ```bash

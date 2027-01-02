@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""pr-review — S12½:讓全新 context 的子代理只看 diff 和規格審 PR,結果留言在 PR 上。不擋 merge。
+"""pr-review — S12½:讓全新 context 的子代理只拿到 diff 和規格審 PR,結果留言在 PR 上。不擋 merge。
 
   pr-review prepare <spec.yaml> --pr <N>   準備 pr.diff 與 spec.yaml,印出派遣文字(原樣貼給 pr-reviewer)
   pr-review post <spec.yaml> --pr <N>      子代理回的 JSON 從 stdin 餵進來:核對證據、算結論、貼留言
@@ -112,7 +112,7 @@ def prepare(root: pathlib.Path, path: pathlib.Path, spec_path: pathlib.Path, pr:
         print(f"✘ {exc}")
         return 1
     review_id = secrets.token_hex(8)
-    _pr_review.save(path, "prepared", review_id=review_id, fingerprint=mark, head=head)
+    _pr_review.save(path, "prepared", review_id=review_id, fingerprint=mark, head=head, pr=pr)
     print(dispatch_text(inputs, review_id))
     return 0
 
@@ -126,7 +126,7 @@ def parse_report(text: str) -> dict:
         raise Failed(f"報告讀不懂:不是 JSON({exc})") from exc
     if not isinstance(report, dict):
         raise Failed("報告讀不懂:最外層要是物件")
-    for key, kind in (("review_id", str), ("findings", list), ("unverified", list)):
+    for key, kind in (("review_id", str), ("review_ran", bool), ("findings", list), ("unverified", list)):
         if not isinstance(report.get(key), kind):
             raise Failed(f"報告讀不懂:缺 {key} 或型別不對")
     if not all(isinstance(u, str) for u in report["unverified"]):
@@ -215,7 +215,8 @@ def marker(mark: str) -> str:
     return f"<!-- prove-it:pr-review {mark} -->"
 
 
-def render(mark: str, head: str, verdict: str, shown: list, lost: list, unverified: list[str]) -> str:
+def render(mark: str, head: str, verdict: str, shown: list, lost: list, unverified: list[str],
+           review_ran: bool) -> str:
     must = sum(item["severity"] == "must_fix" for item, _ in shown)
     top = f"{marker(mark)}\n## PR review:{verdict}(必修 {must} 條)\n"
     lines = ["", "### 問題", ""]
@@ -226,8 +227,13 @@ def render(mark: str, head: str, verdict: str, shown: list, lost: list, unverifi
         if (item.get("quote") or "").strip():
             lines.append(f"   - 原文:{code(item['quote'].strip())}")
     if not shown:
-        lines.append("沒有證據核對得上的問題(見下方)。" if lost else "沒有發現問題。")
-    lines += ["", "### 沒驗到的項目", "", "- 沒有實跑測試", "- 只看 diff 與規格,沒看周邊程式碼"]
+        # 沒跑起來就沒有資格說「沒有發現問題」
+        empty = "沒有發現問題。" if review_ran else "沒有可列的問題(見下方)。"
+        lines.append("沒有證據核對得上的問題(見下方)。" if lost else empty)
+    lines += ["", "### 沒驗到的項目", "", "- 沒有實跑測試",
+              "- 周邊程式碼只看了 /code-review 自己去讀的部分,跨檔影響不保證看全"]
+    if not review_ran:
+        lines.append("- /code-review 沒跑起來,這次沒有它的審查結果")
     lines += [f"- {SEVERITIES[item['severity']]}主張「{prose(item['title'])}」:{prose(why)}" for item, why in lost]
     lines += [f"- {prose(u)}" for u in unverified]
     middle = "\n".join(lines) + "\n"
@@ -286,11 +292,15 @@ def post(root: pathlib.Path, path: pathlib.Path, pr: str, text: str) -> int:
     if not state.get("review_id"):
         print("✘ 沒有準備好的審查素材 —— 重跑 prepare")
         return 1
-    keep = {key: state.get(key) for key in ("review_id", "fingerprint", "head")}
+    keep = {key: state.get(key) for key in ("review_id", "fingerprint", "head", "pr")}
     try:
         report = parse_report(text)
         if report["review_id"] != keep["review_id"]:
             raise Failed("review_id 對不上 —— 這份報告不是這次 prepare 的")
+        if keep["pr"] is None:
+            raise Failed("狀態檔沒記 prepare 的 PR 編號 —— 重跑 prepare")
+        if keep["pr"] != pr:
+            raise Failed(f"prepare 的是 PR #{keep['pr']},不是 #{pr} —— 用正確的編號 post,或重跑 prepare")
         if _pr_review.fingerprint(root) != keep["fingerprint"]:
             raise Failed("prepare 之後本卡的改動變了 —— 重跑 prepare 再審")
         inputs = path.parent / "input"
@@ -312,9 +322,10 @@ def post(root: pathlib.Path, path: pathlib.Path, pr: str, text: str) -> int:
     must = sum(item["severity"] == "must_fix" for item, _ in shown)
     lost_must = sum(item["severity"] == "must_fix" for item, _ in lost)
     asking = any(item["severity"] == "ask_user" for item in report["findings"])
-    verdict = "要修" if must else "要問使用者" if asking or lost_must else "可合併"
-    body = render(keep["fingerprint"], keep["head"], verdict, shown, lost, report["unverified"])
-    result = {**keep, "must_fix": must, "unverified_must_fix": lost_must, "verdict": verdict}
+    ran = report["review_ran"]
+    verdict = "要修" if must else "要問使用者" if asking or lost_must or not ran else "可合併"
+    body = render(keep["fingerprint"], keep["head"], verdict, shown, lost, report["unverified"], ran)
+    result = {**keep, "must_fix": must, "unverified_must_fix": lost_must, "verdict": verdict, "review_ran": ran}
     try:
         url = publish(root, pr, keep["fingerprint"], body)
     except Failed as exc:

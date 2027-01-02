@@ -244,14 +244,14 @@ class World:
             raise AssertionError(f"前置的 prepare 失敗 exit {code}: {out[:200]}")
         return self.state()["review_id"]
 
-    def post(self, report: object) -> tuple[int, str]:
+    def post(self, report: object, pr: str = "7") -> tuple[int, str]:
         text = report if isinstance(report, str) else json.dumps(report, ensure_ascii=False)
-        return run([str(GATES / "pr-review"), "post", self.spec, "--pr", "7"], self.cwd, self.env, text)
+        return run([str(GATES / "pr-review"), "post", self.spec, "--pr", pr], self.cwd, self.env, text)
 
-    def posted(self, *findings: dict, unverified: list[str] | None = None) -> str:
+    def posted(self, *findings: dict, unverified: list[str] | None = None, review_ran: bool = True) -> str:
         """prepare + post 都要成功,回傳貼出去的那則留言內文。"""
         review_id = self.prepared()
-        code, out = self.post(report(review_id, *findings, unverified=unverified))
+        code, out = self.post(report(review_id, *findings, unverified=unverified, review_ran=review_ran))
         if code != 0:
             raise AssertionError(f"post 失敗 exit {code}: {out[:200]}")
         return self.gh()["comments"][-1]["body"]
@@ -280,8 +280,10 @@ def finding(severity: str = "must_fix", title: str = "相減寫成了相加的�
     return {"severity": severity, "title": title, "file": file, "line": line, "quote": quote, "sc": sc}
 
 
-def report(review_id: str, *findings: dict, unverified: list[str] | None = None) -> dict:
-    return {"review_id": review_id, "findings": list(findings), "unverified": unverified or []}
+def report(review_id: str, *findings: dict, unverified: list[str] | None = None,
+           review_ran: bool = True) -> dict:
+    return {"review_id": review_id, "review_ran": review_ran, "findings": list(findings),
+            "unverified": unverified or []}
 
 
 def after(body: str, heading: str, text: str) -> bool:
@@ -409,6 +411,27 @@ def req_002() -> None:
         check("結論可合併", w.state().get("verdict") == "可合併", w.state())
         check("列在沒驗到的項目", after(body, "沒驗到的項目", "沒看到呼叫端"), body)
 
+    with case("SC-011 review_ran true、沒有 findings → 可合併,固定註明周邊程式碼只看了一部分,不再說沒看周邊程式碼"):
+        w = World()
+        body = w.posted(review_ran=True)
+        check("結論", w.state().get("verdict") == "可合併" and "可合併" in body, body)
+        check("固定的沒驗到", after(body, "沒驗到的項目", "周邊程式碼只看了 /code-review 自己去讀的部分"), body)
+        check("舊句子拿掉", "沒看周邊程式碼" not in body, body)
+
+    with case("SC-011 review_ran false、沒有 findings → 照樣貼,要問使用者,寫 /code-review 沒跑起來,不說可合併或沒問題"):
+        w = World()
+        # posted() 在 post 非 exit 0 時會丟例外
+        body = w.posted(review_ran=False)
+        check("結論", w.state().get("verdict") == "要問使用者" and "要問使用者" in body, body)
+        check("列在沒驗到的項目", after(body, "沒驗到的項目", "/code-review 沒跑起來"), body)
+        check("整則沒有可合併與沒有發現問題", "可合併" not in body and "沒有發現問題" not in body, body)
+
+    with case("SC-011 review_ran false、必修 1 → 結論仍是要修,留言寫 /code-review 沒跑起來"):
+        w = World()
+        body = w.posted(finding(), review_ran=False)
+        check("結論", w.state().get("verdict") == "要修" and "要修" in body, body)
+        check("列在沒驗到的項目", after(body, "沒驗到的項目", "/code-review 沒跑起來"), body)
+
     with case("SC-012 必修的 quote 在檔案裡找不到 → 要問使用者,移到沒驗到的項目:原文對不上"):
         w = World()
         body = w.posted(finding(title="捏造的那條", quote="不存在的原文"))
@@ -489,7 +512,7 @@ def req_002() -> None:
     with case("SC-015 報告沒有 unverified 欄位 → 缺 unverified,report_invalid,沒貼留言"):
         w = World()
         review_id = w.prepared()
-        code, out = w.post({"review_id": review_id, "findings": []})
+        code, out = w.post({"review_id": review_id, "review_ran": True, "findings": []})
         check("exit 1", code == 1, (code, out))
         check("訊息", "缺 unverified" in out, out)
         check("狀態", w.state().get("state") == "report_invalid", w.state())
@@ -526,6 +549,45 @@ def req_002() -> None:
         check("訊息", "重跑 prepare" in out, out)
         check("狀態", w.state().get("state") == "report_invalid", w.state())
         check("留言 0 則", len(w.gh()["comments"]) == 0 and w.writes() == [], w.writes())
+
+    with case("SC-015 報告沒有 review_ran 欄位 → 缺 review_ran,report_invalid,沒貼留言"):
+        w = World()
+        review_id = w.prepared()
+        code, out = w.post({"review_id": review_id, "findings": [], "unverified": []})
+        check("exit 1", code == 1, (code, out))
+        check("訊息", "缺 review_ran" in out, out)
+        check("狀態", w.state().get("state") == "report_invalid", w.state())
+        check("留言 0 則", len(w.gh()["comments"]) == 0 and w.writes() == [], w.writes())
+
+    with case('SC-015 review_ran 是字串 "false" → 缺 review_ran 或型別不對,report_invalid,沒貼留言'):
+        w = World()
+        review_id = w.prepared()
+        code, out = w.post({**report(review_id), "review_ran": "false"})
+        check("exit 1", code == 1, (code, out))
+        check("訊息", "缺 review_ran 或型別不對" in out, out)
+        check("狀態", w.state().get("state") == "report_invalid", w.state())
+        check("留言 0 則", len(w.gh()["comments"]) == 0 and w.writes() == [], w.writes())
+
+    # 假 gh 不認得 issues/8,舊行為也會 exit 1;要靠訊息與寫入呼叫分辨是不是因為編號不同而拒收
+    with case("SC-015 prepare PR 7、post 給 PR 8 → 說 prepare 的是 PR #7,report_invalid,沒有任何寫入"):
+        w = World()
+        review_id = w.prepared()
+        code, out = w.post(report(review_id, finding()), pr="8")
+        check("exit 1", code == 1, (code, out))
+        check("訊息", "prepare 的是 PR #7" in out, out)
+        check("狀態", w.state().get("state") == "report_invalid", w.state())
+        check("留言 0 則", len(w.gh()["comments"]) == 0 and w.writes() == [], w.writes())
+
+    with case("SC-015 post 給 PR 8 被拒收後、同一份報告改給 PR 7 → posted,留言 1 則"):
+        w = World()
+        review_id = w.prepared()
+        same = report(review_id, finding())
+        code, out = w.post(same, pr="8")
+        check("前置:PR 8 因編號不同被拒收", code == 1 and "prepare 的是 PR #7" in out, (code, out))
+        code, out = w.post(same, pr="7")
+        check("exit 0", code == 0, (code, out))
+        check("狀態", w.state().get("state") == "posted", w.state())
+        check("留言 1 則", len(w.gh()["comments"]) == 1, w.gh()["comments"])
 
     with case("SC-016 自己貼過同指紋的留言 → 更新那則 1 次,新貼 0 則"):
         w = World()
@@ -607,6 +669,18 @@ def req_003() -> None:
         check("blocked_on human", status.get("blocked_on") == "human", status)
         check("必修 0 條且沒有警告", "必修 0 條" in label and "⚠" not in label and label in out, (label, out))
 
+    with case("SC-020 posted、必修 0、review_ran false → S13 標 ⚠ PR review 沒做完,帶原因、必修 0 條、留言網址"):
+        w = World()
+        w.posted(review_ran=False)
+        code, out, status = w.set_s13()
+        label = str(status.get("label"))
+        check("exit 0", code == 0, out)
+        check("blocked_on human", status.get("blocked_on") == "human", status)
+        check("警告", "⚠ PR review 沒做完" in label and label in out, (label, out))
+        check("原因", "/code-review 沒跑起來" in label, label)
+        check("必修條數", "必修 0 條" in label, label)
+        check("留言網址", "https://example.test/pull/7#c1" in label, label)
+
     with case("SC-021 沒有 review 狀態 → S13 標 ⚠ 沒跑 PR review"):
         w = World()
         code, out, status = w.set_s13()
@@ -669,6 +743,18 @@ def req_003() -> None:
         check("警告", "⚠ review 留言沒貼上" in label and label in out, (label, out))
         check("原因", "HTTP 403" in label, label)
         check("條數", "必修 2 條" in label, label)
+
+    with case("SC-022 post_failed HTTP 403、review_ran false → S13 標留言沒貼上,也帶 /code-review 沒跑起來"):
+        w = World()
+        review_id = w.prepared()
+        w.set_gh(post="403")
+        w.post(report(review_id, review_ran=False))
+        check("前置狀態", w.state().get("state") == "post_failed", w.state())
+        code, out, status = w.set_s13()
+        label = str(status.get("label"))
+        check("exit 0", code == 0, out)
+        check("警告", "⚠ review 留言沒貼上" in label and label in out, (label, out))
+        check("也講沒跑起來", "/code-review 沒跑起來" in label, label)
 
     with case("SC-022 只跑了 prepare(prepared)→ ⚠ PR review 沒做完"):
         w = World()

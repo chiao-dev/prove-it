@@ -68,10 +68,14 @@ def s13_note(spec_path: pathlib.Path) -> str:
         count = f"必修 {state['must_fix']} 條"
         if state.get("unverified_must_fix"):
             count += f";另有 {state['unverified_must_fix']} 條必修主張證據對不上"
-        if kind == "posted":
-            note = f"PR review:{count} {state['url']}"
+        # 舊狀態檔沒有 review_ran,只有明確的 False 才算沒跑起來
+        not_run = "/code-review 沒跑起來 · " if state.get("review_ran") is False else ""
+        if kind == "post_failed":
+            note = f"⚠ review 留言沒貼上:{reason} · {not_run}{count}"
+        elif not_run:
+            note = f"⚠ PR review 沒做完:{not_run}{count} {state['url']}"
         else:
-            note = f"⚠ review 留言沒貼上:{reason} · {count}"
+            note = f"PR review:{count} {state['url']}"
         try:
             if fingerprint(root) != state.get("fingerprint"):
                 note = f"⚠ review 審的是舊版 · {note}"

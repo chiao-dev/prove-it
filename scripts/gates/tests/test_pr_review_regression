@@ -253,6 +253,32 @@ def state_and_dispatch() -> None:
         check("模型沒改", [a["model"] for a in recorded] == ["opus"], recorded)
 
 
+# ---------------------------------------------------------------- 舊格式的狀態檔
+
+def old_state() -> None:
+    def drop(w, key: str) -> None:
+        state = w.state()
+        del state[key]
+        w.state_path().write_text(json.dumps(state, ensure_ascii=False))
+
+    with case("狀態檔沒有 pr 欄位 → 拒收、叫人重跑 prepare,不印 #None,沒有寫入"):
+        w = t.World()
+        review_id = w.prepared()
+        drop(w, "pr")
+        code, out = w.post(report(review_id, finding()))
+        check("exit 1", code == 1 and "重跑 prepare" in out and "None" not in out, (code, out))
+        check("狀態", w.state().get("state") == "report_invalid", w.state())
+        check("沒有寫入", w.writes() == [], w.writes())
+
+    with case("posted 但狀態檔沒有 review_ran → S13 照舊,沒有「沒做完」"):
+        w = t.World()
+        w.posted(finding())
+        drop(w, "review_ran")
+        code, out, label = s13_label(w)
+        check("exit 0", code == 0, out)
+        check("照舊", "PR review:必修 1 條" in label and "沒做完" not in label and "⚠" not in label, label)
+
+
 def main() -> int:
     # 使用者的 git 設定(簽章、hook)不能影響樣本 repo
     os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", PYTHONDONTWRITEBYTECODE="1",
@@ -260,7 +286,7 @@ def main() -> int:
                       GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
     with tempfile.TemporaryDirectory() as td:
         t.TMP = pathlib.Path(td).resolve()
-        for group in (evidence, comment_body, github, state_and_dispatch):
+        for group in (evidence, comment_body, github, state_and_dispatch, old_state):
             group()
     for name, failures in t.CASES:
         print(f"{'✘' if failures else '✓'} {name}")

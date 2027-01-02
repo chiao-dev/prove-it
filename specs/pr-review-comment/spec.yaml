@@ -3,7 +3,7 @@ meta:
   ticket: null
   capability: pr-review
   change_type: ADDED
-  draft_version: 2
+  draft_version: 3
   risk_flags:
     permissions: false
     privacy: false
@@ -56,8 +56,9 @@ impact:
     grep 'S1[123]' 全 repo:流程敘述在 SKILL.md、PIPELINE.md;README 兩份只有流程表。
   risks:
     - S12½ 由 orchestrator 照 SKILL.md 執行,腳本無法強迫它派子代理;補法是 S13 主動標出沒跑
-    - 子代理有 Read,技術上讀得到 repo 其他檔;只靠定義明文限定兩個素材檔,不是硬隔離
-    - 只看 diff 就沒有周邊程式碼,跨檔的問題會漏,誤報也會多;留言註明審查範圍
+    - 素材只給 diff 與規格,但 /code-review 會自己讀 repo 的其他程式碼(2027-01-02 在真的 PR 上看到)。
+      chiao 同日決定接受:要避開的是寫程式時的推理,不是原始碼;代理自己仍只讀兩個素材檔,不是硬隔離
+    - 周邊程式碼只看了 /code-review 自己去讀的部分,跨檔的問題仍可能漏;留言照實註明
     - 沒有 Bash,不會實跑;每條都是審查員主張,留言固定標明
     - 每張卡多一次 opus 派遣加一次 /code-review 的用量
     - 推送後寫 evidence 會讓 cleanup 拒絕,這是既有問題,dispatch 只多弄髒一個檔;不在本卡修
@@ -73,13 +74,15 @@ design: |
   3. 派遣文字釘死 medium 與 --max-findings default:沒寫力度的話 /code-review 會沿用上次輸入的,審查強度會飄。
   4. 素材與狀態放 git 目錄(依規格路徑推 worktree,絕對路徑,帶卡名):不弄髒工作樹,worktree 移除時一起消失。
   5. 新舊用 _state.branch_fingerprint 判斷,不看 commit sha:併 main、只改 evidence 或 policy.yaml 都不算舊版。
-  6. 報告走 stdin 進 post,格式 {review_id, findings: [{severity, title, file, line, quote, sc}], unverified: []}。
+  6. 報告走 stdin 進 post,格式 {review_id, review_ran, findings: [{severity, title, file, line, quote, sc}], unverified: []}。
      severity 只收 must_fix / ask_user / suggestion。review_id 由 prepare 每次新產生,對不上就拒收,舊報告不會配到新 diff。
+     review_ran 必填布林:/code-review 有沒有真的跑完並回結果。prepare 也記下 PR 編號,post 給的編號不同就拒收。
   7. 證據由腳本核對:quote 是該行原文。在 PR head 的那個檔唯一命中 → 行號以腳本找到的為準;
      被刪掉的行可對 diff 的減號行;規格要求但沒做的,用規格裡存在的 SC-id 當證據。
      對不上的移到「沒驗到的項目」並寫原因;必修對不上時結論至少是要問使用者,不會變成可合併。
      實測 /code-review 吃 diff 檔時,3 次有 2 次檔名或行號寫錯。
-  8. 結論由腳本算,不收子代理自己寫的:有必修 = 要修;有要問、或有必修主張對不上 = 要問使用者;其餘 = 可合併。
+  8. 結論由腳本算,不收子代理自己寫的:有必修 = 要修;有要問、或有必修主張對不上、或 /code-review 沒跑起來 = 要問使用者;
+     其餘 = 可合併。沒跑起來照樣留言並寫明,S13 標沒做完。
   9. 用 gh api(REST)留言,回應有留言網址才算貼上;失敗後再查一次標記,逾時但其實貼上的不會誤報。
      留言帶隱藏標記(指紋)。自己帳號貼過同指紋的就更新那則;內容變了另貼新的,舊的保留。
      內文的 @、#、HTML 註解要跳脫;超過 GitHub 的 65536 字元就截斷並註明。
@@ -170,6 +173,12 @@ requirements:
             out: {verdict: 可合併, problems_shown: 沒有發現問題, always_unverified: 沒有實跑測試}
           - in: {findings: [], unverified: [沒看到呼叫端]}
             out: {verdict: 可合併, unverified_shown: 沒看到呼叫端}
+          - in: {findings: [], unverified: [], review_ran: true}
+            out: {verdict: 可合併, always_unverified: 周邊程式碼只看了, body_lacks: 沒看周邊程式碼}
+          - in: {findings: [], unverified: [], review_ran: false}
+            out: {exit: 0, verdict: 要問使用者, unverified_shown: /code-review 沒跑起來, body_lacks: [可合併, 沒有發現問題]}
+          - in: {must_fix: 1, review_ran: false}
+            out: {exit: 0, verdict: 要修, unverified_shown: /code-review 沒跑起來}
       - id: SC-012
         mode: 6a
         given: {severity: must_fix, quote: 不存在的原文}
@@ -220,6 +229,14 @@ requirements:
             out: {exit: 1, message: review_id 對不上, state: report_invalid, comments_posted: 0}
           - in: {diff_changed_after_prepare: true}
             out: {exit: 1, message: 重跑 prepare, state: report_invalid, comments_posted: 0}
+          - in: {report: no review_ran field}
+            out: {exit: 1, message: 缺 review_ran, state: report_invalid, comments_posted: 0}
+          - in: {review_ran: "false"}
+            out: {exit: 1, message: 缺 review_ran 或型別不對, state: report_invalid, comments_posted: 0}
+          - in: {prepared_pr: 7, post_pr: 8}
+            out: {exit: 1, message: "prepare 的是 PR #7", state: report_invalid, comments_posted: 0}
+          - in: {prepared_pr: 7, post_pr: 8, then_post_pr: 7}
+            out: {exit: 0, state: posted, comments_posted: 1}
       - id: SC-016
         mode: 6a
         given: {own_comment_marker: same fingerprint}
@@ -263,6 +280,8 @@ requirements:
             out: {exit: 0, blocked_on: human, label_has: 必修 2 條, also: 另有 1 條必修主張證據對不上, url_shown: "https://example.test/pull/7#c1"}
           - in: {state: posted, must_fix_count: 0, called_from: 主 checkout, spec_in: linked worktree}
             out: {exit: 0, blocked_on: human, label_has: 必修 0 條}
+          - in: {state: posted, must_fix_count: 0, review_ran: false}
+            out: {exit: 0, blocked_on: human, label_has: ⚠ PR review 沒做完, reason: /code-review 沒跑起來, count_shown: 必修 0 條, url_shown: "https://example.test/pull/7#c1"}
       - id: SC-021
         mode: 6a
         given: {state: missing}
@@ -293,6 +312,8 @@ requirements:
             out: {exit: 0, label_has: ⚠ PR review 沒做完, reason: 讀不到 PR}
           - in: {state: report_invalid, reason: 報告讀不懂}
             out: {exit: 0, label_has: ⚠ PR review 沒做完, reason: 報告讀不懂}
+          - in: {state: post_failed, reason: HTTP 403, review_ran: false}
+            out: {exit: 0, label_has: ⚠ review 留言沒貼上, also: /code-review 沒跑起來}
 
   - id: REQ-004
     statement: 流程文件 SHALL 在 S12 與 S13 之間呼叫這一站,證據表行為不變
